@@ -97,8 +97,19 @@ describe("current Mithka source patch", () => {
     expect(desktop).toContain("CrossgramDirectDownload.cpp");
     expect(desktop).toContain("MITHKA_TDJSON_REF");
     expect(desktop).not.toContain('clone --depth 1 --branch "$TDJSON_RELEASE_TAG"');
+    expect(desktop).toContain(
+      'git -C "$CROSSGRAM_TDLIB_PATCHER" fetch --depth 1 origin',
+    );
+    expect(desktop).toContain(
+      'git -C "$CROSSGRAM_TDLIB_PATCHER" reset --hard FETCH_HEAD',
+    );
+    expect(desktop).not.toContain('clone --depth 1 --branch "$CROSSGRAM_TDLIB_REF"');
     expect(android).toContain("mithka-session-backup.patch");
     expect(android).toContain("corepack yarn patch:source --source");
+    expect(android).toContain(
+      'git -C "$CROSSGRAM_TDLIB_PATCHER" fetch --depth 1 origin',
+    );
+    expect(android).not.toContain('clone --depth 1 --branch "$CROSSGRAM_TDLIB_REF"');
     expect(androidGradle).toContain('applicationId = "org.crossgram.mithka"');
     expect(androidManifest).toContain('android:label="Crossgram Mithka"');
     expect(linux).toContain('set(APPLICATION_ID "org.crossgram.mithka")');
