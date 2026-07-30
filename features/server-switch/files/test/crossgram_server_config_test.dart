@@ -66,6 +66,51 @@ void main() {
     });
   });
 
+  test('uses fallback API identity only for custom servers', () {
+    final missingOfficial = resolveCrossgramTelegramApiIdentity(
+      customApiEnabled: false,
+      customApiId: 0,
+      customApiHash: '',
+      builtInApiId: 0,
+      builtInApiHash: '',
+      hasCustomServer: false,
+    );
+    expect(missingOfficial, isNull);
+
+    final fallback = resolveCrossgramTelegramApiIdentity(
+      customApiEnabled: false,
+      customApiId: 0,
+      customApiHash: '',
+      builtInApiId: 0,
+      builtInApiHash: '',
+      hasCustomServer: true,
+    );
+    expect(fallback?.apiId, crossgramFallbackApiId);
+    expect(fallback?.apiHash, crossgramFallbackApiHash);
+
+    final builtIn = resolveCrossgramTelegramApiIdentity(
+      customApiEnabled: false,
+      customApiId: 0,
+      customApiHash: '',
+      builtInApiId: 123,
+      builtInApiHash: 'built-in',
+      hasCustomServer: true,
+    );
+    expect(builtIn?.apiId, 123);
+    expect(builtIn?.apiHash, 'built-in');
+
+    final custom = resolveCrossgramTelegramApiIdentity(
+      customApiEnabled: true,
+      customApiId: 456,
+      customApiHash: ' custom ',
+      builtInApiId: 123,
+      builtInApiHash: 'built-in',
+      hasCustomServer: true,
+    );
+    expect(custom?.apiId, 456);
+    expect(custom?.apiHash, 'custom');
+  });
+
   test(
     'stores configurations per slot and isolates custom databases',
     () async {

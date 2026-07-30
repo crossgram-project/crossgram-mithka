@@ -14,6 +14,7 @@ const inputs = [
   "ios/Runner.xcodeproj/project.pbxproj",
   "ios/Runner/Info.plist",
   "ios/ci_scripts/ci_post_clone.sh",
+  "lib/auth/auth_manager.dart",
   "lib/auth/login_view.dart",
   "lib/settings/settings_view.dart",
   "lib/tdlib/td_client.dart",
@@ -54,6 +55,7 @@ describe("current Mithka source patch", () => {
       "ios/Runner.xcodeproj/project.pbxproj",
       "ios/Runner/Info.plist",
       "ios/ci_scripts/ci_post_clone.sh",
+      "lib/auth/auth_manager.dart",
       "lib/auth/login_view.dart",
       "lib/settings/crossgram_server_config.dart",
       "lib/settings/crossgram_server_view.dart",
@@ -73,7 +75,12 @@ describe("current Mithka source patch", () => {
 
     const client = (await readFile(path.join(root, "lib/tdlib/td_client.dart"), "utf8"))
       .replaceAll("\r\n", "\n");
+    const auth = await readFile(path.join(root, "lib/auth/auth_manager.dart"), "utf8");
     const login = await readFile(path.join(root, "lib/auth/login_view.dart"), "utf8");
+    const serverView = await readFile(
+      path.join(root, "lib/settings/crossgram_server_view.dart"),
+      "utf8",
+    );
     const settings = await readFile(path.join(root, "lib/settings/settings_view.dart"), "utf8");
     const desktop = await readFile(path.join(root, "scripts/build-tdjson-desktop.sh"), "utf8");
     const android = await readFile(path.join(root, "scripts/build-tdjson-android.sh"), "utf8");
@@ -98,7 +105,13 @@ describe("current Mithka source patch", () => {
     expect(client).toContain("await queryTo(\n          crossgramTdlibOptionRequest(serverConfiguration)");
     expect(client).toContain("Future<void> applyServerConfiguration(");
     expect(client).toContain("CrossgramServerConfigurationStore.databaseDirectory(");
-    expect(login).toContain("const CrossgramServerView()");
+    expect(client).toContain("'api_id': identity.apiId");
+    expect(client).toContain("hasCustomServer: serverConfiguration != null");
+    expect(auth).toContain("final identity = resolveCrossgramTelegramApiIdentity(");
+    expect(auth).toContain("CrossgramServerConfigurationStore.load(");
+    expect(login).toContain("CrossgramServerView(onSaved: auth.retryStart)");
+    expect(serverView).toContain("SharedPreferences.getInstance()");
+    expect(serverView).toContain("if (TdClient.shared.hasActiveClient)");
     expect(settings).toContain("HeroAppIcons.server");
     expect(desktop).toContain("apply_crossgram_tdlib_patch");
     expect(desktop).toContain("CrossgramDirectDownload.cpp");

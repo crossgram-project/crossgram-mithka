@@ -5,6 +5,51 @@ import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const crossgramTdlibOptionName = 'x_crossgram_server_configuration';
+const crossgramFallbackApiId = 1;
+const crossgramFallbackApiHash = '00000000000000000000000000000000';
+
+class CrossgramTelegramApiIdentity {
+  const CrossgramTelegramApiIdentity({
+    required this.apiId,
+    required this.apiHash,
+  });
+
+  final int apiId;
+  final String apiHash;
+}
+
+CrossgramTelegramApiIdentity? resolveCrossgramTelegramApiIdentity({
+  required bool customApiEnabled,
+  required int customApiId,
+  required String customApiHash,
+  required int builtInApiId,
+  required String builtInApiHash,
+  required bool hasCustomServer,
+}) {
+  final normalizedCustomHash = customApiHash.trim();
+  if (customApiEnabled && customApiId > 0 && normalizedCustomHash.isNotEmpty) {
+    return CrossgramTelegramApiIdentity(
+      apiId: customApiId,
+      apiHash: normalizedCustomHash,
+    );
+  }
+
+  final normalizedBuiltInHash = builtInApiHash.trim();
+  if (builtInApiId > 0 && normalizedBuiltInHash.isNotEmpty) {
+    return CrossgramTelegramApiIdentity(
+      apiId: builtInApiId,
+      apiHash: normalizedBuiltInHash,
+    );
+  }
+
+  if (hasCustomServer) {
+    return const CrossgramTelegramApiIdentity(
+      apiId: crossgramFallbackApiId,
+      apiHash: crossgramFallbackApiHash,
+    );
+  }
+  return null;
+}
 
 class CrossgramServerDc {
   const CrossgramServerDc({

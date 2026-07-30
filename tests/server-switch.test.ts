@@ -18,9 +18,25 @@ describe("Mithka server switch feature", () => {
     expect(config).toContain("x_crossgram_server_configuration");
     expect(config).toContain("sha256.convert");
     expect(config).toContain("optionValueEmpty");
+    expect(config).toContain("crossgramFallbackApiId = 1");
+    expect(config).toContain("resolveCrossgramTelegramApiIdentity");
     expect(config).toContain("$official/crossgram/${configuration.databaseNamespace}");
     expect(tests).toContain("crossgram-7d278243600017a2");
     expect(tests).toContain("347c7018a8b923139e47");
+    expect(tests).toContain("uses fallback API identity only for custom servers");
+  });
+
+  it("keeps server setup usable before TDLib and credentials start", async () => {
+    const view = await readFile(
+      path.join(root, "features/server-switch/files/lib/settings/crossgram_server_view.dart"),
+      "utf8",
+    );
+    const patcher = await readFile(path.join(root, "src/patch.ts"), "utf8");
+
+    expect(view).toContain("SharedPreferences.getInstance()");
+    expect(view).toContain("TdClient.shared.hasActiveClient");
+    expect(view).toContain("widget.onSaved?.call()");
+    expect(patcher).toContain("CrossgramServerView(onSaved: auth.retryStart)");
   });
 
   it("uses project-owned server icons in login and settings patches", async () => {
