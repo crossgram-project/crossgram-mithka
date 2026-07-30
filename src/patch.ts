@@ -517,10 +517,19 @@ fi`,
   git -C "$HELPER_ROOT" remote add origin \\
     https://github.com/iebb/mithka-tdjson.git
 fi
+git -C "$HELPER_ROOT" config core.autocrlf false
 git -C "$HELPER_ROOT" fetch --depth 1 origin "$MITHKA_TDJSON_REF"
 git -C "$HELPER_ROOT" reset --hard FETCH_HEAD
 git -C "$HELPER_ROOT" clean -fdx`,
       "git -C \"$HELPER_ROOT\" fetch --depth 1 origin \"$MITHKA_TDJSON_REF\"",
+      "scripts/build-tdjson-desktop.sh",
+    );
+    source = insertBeforeOnce(
+      source,
+      `git -C "$TD_SOURCE" fetch --depth 1 origin "$TD_COMMIT"`,
+      `git -C "$TD_SOURCE" config core.autocrlf false
+`,
+      `git -C "$TD_SOURCE" config core.autocrlf false`,
       "scripts/build-tdjson-desktop.sh",
     );
     source = insertBeforeOnce(

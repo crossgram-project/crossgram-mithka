@@ -97,6 +97,8 @@ describe("current Mithka source patch", () => {
     expect(desktop).toContain("CrossgramDirectDownload.cpp");
     expect(desktop).toContain("MITHKA_TDJSON_REF");
     expect(desktop).not.toContain('clone --depth 1 --branch "$TDJSON_RELEASE_TAG"');
+    expect(desktop).toContain('git -C "$HELPER_ROOT" config core.autocrlf false');
+    expect(desktop).toContain('git -C "$TD_SOURCE" config core.autocrlf false');
     expect(desktop).toContain(
       'git -C "$CROSSGRAM_TDLIB_PATCHER" fetch --depth 1 origin',
     );
