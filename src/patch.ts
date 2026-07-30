@@ -488,12 +488,39 @@ async function patchAppNativeBuilds(root: string, changedFiles: string[]): Promi
   await editFile(root, "scripts/build-tdjson-desktop.sh", changedFiles, (source) => {
     source = insertAfterOnce(
       source,
+      `TDJSON_RELEASE_TAG="\${TDJSON_RELEASE_TAG:-tdlib-1.8.66-1b08c83bc078-rebuild-29623073124-1}"`,
+      `
+MITHKA_TDJSON_REF="\${MITHKA_TDJSON_REF:-d08c607300da55f3086b50ef76ff28802d2b881d}"`,
+      "MITHKA_TDJSON_REF=",
+      "scripts/build-tdjson-desktop.sh",
+    );
+    source = insertAfterOnce(
+      source,
       `CACHED_LIBRARY="$BUILD_ROOT/artifacts/$(basename "$OUTPUT_LIBRARY")"`,
       `
 CROSSGRAM_TDLIB_PATCHER="\${CROSSGRAM_TDLIB_PATCHER:-$BUILD_ROOT/crossgram-tdlib}"
 CROSSGRAM_TDLIB_REPO="\${CROSSGRAM_TDLIB_REPO:-https://github.com/crossgram-project/crossgram-tdlib.git}"
 CROSSGRAM_TDLIB_REF="\${CROSSGRAM_TDLIB_REF:-main}"`,
       "CROSSGRAM_TDLIB_PATCHER=",
+      "scripts/build-tdjson-desktop.sh",
+    );
+    source = replaceOnce(
+      source,
+      `if [[ ! -d "$HELPER_ROOT/patches" ]]; then
+  rm -rf "$HELPER_ROOT"
+  git clone --depth 1 --branch "$TDJSON_RELEASE_TAG" \\
+    https://github.com/iebb/mithka-tdjson.git "$HELPER_ROOT"
+fi`,
+      `if [[ ! -d "$HELPER_ROOT/.git" ]]; then
+  rm -rf "$HELPER_ROOT"
+  git init "$HELPER_ROOT"
+  git -C "$HELPER_ROOT" remote add origin \\
+    https://github.com/iebb/mithka-tdjson.git
+fi
+git -C "$HELPER_ROOT" fetch --depth 1 origin "$MITHKA_TDJSON_REF"
+git -C "$HELPER_ROOT" reset --hard FETCH_HEAD
+git -C "$HELPER_ROOT" clean -fdx`,
+      "git -C \"$HELPER_ROOT\" fetch --depth 1 origin \"$MITHKA_TDJSON_REF\"",
       "scripts/build-tdjson-desktop.sh",
     );
     source = insertBeforeOnce(

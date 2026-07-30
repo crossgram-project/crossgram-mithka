@@ -95,6 +95,8 @@ describe("current Mithka source patch", () => {
     expect(settings).toContain("HeroAppIcons.server");
     expect(desktop).toContain("apply_crossgram_tdlib_patch");
     expect(desktop).toContain("CrossgramDirectDownload.cpp");
+    expect(desktop).toContain("MITHKA_TDJSON_REF");
+    expect(desktop).not.toContain('clone --depth 1 --branch "$TDJSON_RELEASE_TAG"');
     expect(android).toContain("mithka-session-backup.patch");
     expect(android).toContain("corepack yarn patch:source --source");
     expect(androidGradle).toContain('applicationId = "org.crossgram.mithka"');
