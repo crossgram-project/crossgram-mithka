@@ -58,7 +58,11 @@ executes the generated Flutter unit tests, and parses both native build scripts.
 
 ## Credentials
 
-Crossgram custom servers can provide their own Telegram-compatible API identity.
-For official Telegram login, release maintainers must supply a valid Telegram
-`api_id` and `api_hash`; this repository does not distribute private credentials.
+Release builds use the Crossgram Telegram API identity by default, so official
+Telegram login does not require local credential setup. Maintainers may override
+it by setting both `CROSSGRAM_TELEGRAM_API_ID` and
+`CROSSGRAM_TELEGRAM_API_HASH`; a partial override fails the build.
+
+Crossgram custom servers may still provide their own Telegram-compatible API
+identity, independently of the release default.
 
