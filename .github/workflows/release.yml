@@ -1,0 +1,290 @@
+name: Release Crossgram Mithka
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Crossgram Mithka release version
+        required: true
+        default: 0.1.0
+      force:
+        description: Replace an existing release with the same tag
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: crossgram-mithka-app-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  MITHKA_REF: b96a739ddc832560b366eab23280d20262a5085c
+  CROSSGRAM_TDLIB_REF: a48b04575e4163b3c005812b889f23f581aa69bb
+  TDJSON_RELEASE_TAG: tdlib-1.8.66-1b08c83bc078-crossgram-a48b045
+  FLUTTER_VERSION: 3.44.2
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      build_number: ${{ steps.release.outputs.build_number }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          FORCE_RELEASE: ${{ inputs.force || false }}
+        run: |
+          case "$VERSION" in
+            ''|*[!0-9A-Za-z._-]*) echo "Invalid version: $VERSION" >&2; exit 1 ;;
+          esac
+          tag="crossgram-mithka-v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$FORCE_RELEASE" = "true" ]; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            else
+              echo "Release already exists: $tag" >&2
+              exit 1
+            fi
+          fi
+          gh release view "$TDJSON_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "build_number=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            target: android-arm64
+          - abi: armeabi-v7a
+            target: android-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/checkout@v4
+        with:
+          repository: iebb/mithka
+          ref: ${{ env.MITHKA_REF }}
+          path: upstream
+      - name: Patch Mithka
+        run: yarn patch:source --source upstream
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Install combined tdjson
+        run: |
+          mkdir -p "upstream/android/app/src/main/jniLibs/${{ matrix.abi }}"
+          curl -fsSL \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TDJSON_RELEASE_TAG/tdjson-android-${{ matrix.abi }}.zip" \
+            -o "$RUNNER_TEMP/tdjson.zip"
+          unzip -q "$RUNNER_TEMP/tdjson.zip" -d "$RUNNER_TEMP/tdjson"
+          install -m 0644 "$RUNNER_TEMP/tdjson/${{ matrix.abi }}/libtdjson.so" \
+            "upstream/android/app/src/main/jniLibs/${{ matrix.abi }}/libtdjson.so"
+      - name: Write fallback API identity
+        run: |
+          cp upstream/lib/config/secrets_example.dart upstream/lib/config/secrets.dart
+          sed -i 's/static const int apiId = 0;/static const int apiId = 1;/' upstream/lib/config/secrets.dart
+          sed -i "s/static const String apiHash = '';/static const String apiHash = '00000000000000000000000000000000';/" upstream/lib/config/secrets.dart
+      - name: Resolve Flutter dependencies
+        working-directory: upstream
+        run: flutter pub get
+      - name: Build ${{ matrix.abi }} APK
+        working-directory: upstream
+        run: >-
+          flutter build apk --release --split-per-abi
+          --target-platform ${{ matrix.target }}
+          --build-name=${{ needs.prepare.outputs.version }}
+          --build-number=${{ needs.prepare.outputs.build_number }}
+          --dart-define=GIT_COMMIT=${{ env.MITHKA_REF }}
+      - name: Verify and package APK
+        run: |
+          apk="upstream/build/app/outputs/flutter-apk/app-${{ matrix.abi }}-release.apk"
+          test -s "$apk"
+          bad_entries="$(zipinfo -1 "$apk" | grep '^lib/' | grep -v "^lib/${{ matrix.abi }}/" || true)"
+          if [ -n "$bad_entries" ]; then
+            echo "$bad_entries" >&2
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$apk" "dist/crossgram-mithka-${{ needs.prepare.outputs.version }}-${{ matrix.abi }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-android-${{ matrix.abi }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+  desktop:
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-24.04
+            library: libtdjson.so
+            extension: tar.gz
+          - platform: macos
+            os: macos-15
+            library: libtdjson.dylib
+            extension: zip
+          - platform: windows
+            os: windows-2022
+            library: tdjson.dll
+            extension: zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/checkout@v4
+        with:
+          repository: iebb/mithka
+          ref: ${{ env.MITHKA_REF }}
+          path: upstream
+      - name: Patch Mithka
+        run: yarn patch:source --source upstream
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Install Linux dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake gperf libavcodec-dev libavformat-dev libavutil-dev \
+            libcurl4-openssl-dev libgtk-3-dev libjpeg-dev liblzma-dev \
+            libsecret-1-dev libssl-dev libswscale-dev ninja-build pkg-config zlib1g-dev
+      - name: Install macOS dependencies
+        if: matrix.platform == 'macos'
+        run: brew install cmake ninja
+      - name: Install Windows dependencies
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install `
+            gperf:x64-windows openssl:x64-windows-static zlib:x64-windows-static
+          "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\tools\gperf" |
+            Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - uses: actions/cache@v4
+        with:
+          path: upstream/.tdlib-build/desktop-${{ matrix.platform }}
+          key: crossgram-mithka-desktop-${{ matrix.platform }}-${{ env.MITHKA_REF }}-${{ env.CROSSGRAM_TDLIB_REF }}
+      - name: Build combined desktop tdjson
+        shell: bash
+        working-directory: upstream
+        env:
+          CROSSGRAM_TDLIB_REF: ${{ env.CROSSGRAM_TDLIB_REF }}
+          TD_BUILD_JOBS: '2'
+        run: scripts/build-tdjson-desktop.sh "${{ matrix.platform }}" "native-libs/${{ matrix.library }}"
+      - name: Write fallback API identity
+        shell: bash
+        run: |
+          cp upstream/lib/config/secrets_example.dart upstream/lib/config/secrets.dart
+          sed -i.bak 's/static const int apiId = 0;/static const int apiId = 1;/' upstream/lib/config/secrets.dart
+          sed -i.bak "s/static const String apiHash = '';/static const String apiHash = '00000000000000000000000000000000';/" upstream/lib/config/secrets.dart
+      - name: Resolve Flutter dependencies
+        working-directory: upstream
+        run: flutter pub get
+      - name: Build Linux app
+        if: matrix.platform == 'linux'
+        working-directory: upstream
+        run: >-
+          flutter build linux --release
+          --build-name=${{ needs.prepare.outputs.version }}
+          --build-number=${{ needs.prepare.outputs.build_number }}
+      - name: Build macOS app
+        if: matrix.platform == 'macos'
+        working-directory: upstream
+        run: >-
+          flutter build macos --release
+          --build-name=${{ needs.prepare.outputs.version }}
+          --build-number=${{ needs.prepare.outputs.build_number }}
+      - name: Build Windows app
+        if: matrix.platform == 'windows'
+        working-directory: upstream
+        run: >-
+          flutter build windows --release
+          --build-name=${{ needs.prepare.outputs.version }}
+          --build-number=${{ needs.prepare.outputs.build_number }}
+      - name: Package Linux app
+        if: matrix.platform == 'linux'
+        run: |
+          bundle="upstream/build/linux/x64/release/bundle"
+          install -m 0755 upstream/native-libs/libtdjson.so "$bundle/lib/libtdjson.so"
+          test -x "$bundle/crossgram_mithka"
+          mkdir -p dist/package/CrossgramMithka
+          cp -R "$bundle/." dist/package/CrossgramMithka/
+          tar -C dist/package -czf \
+            "dist/crossgram-mithka-${{ needs.prepare.outputs.version }}-linux-x64.tar.gz" \
+            CrossgramMithka
+      - name: Package macOS app
+        if: matrix.platform == 'macos'
+        run: |
+          app="upstream/build/macos/Build/Products/Release/Crossgram Mithka.app"
+          install -m 0755 upstream/native-libs/libtdjson.dylib "$app/Contents/Frameworks/libtdjson.dylib"
+          codesign --force --sign - "$app/Contents/Frameworks/libtdjson.dylib"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          mkdir -p dist
+          ditto -c -k --keepParent "$app" \
+            "dist/crossgram-mithka-${{ needs.prepare.outputs.version }}-macos-universal.zip"
+      - name: Package Windows app
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $bundle = 'upstream\build\windows\x64\runner\Release'
+          Copy-Item 'upstream\native-libs\tdjson.dll' "$bundle\tdjson.dll"
+          if (-not (Test-Path "$bundle\crossgram_mithka.exe")) { throw 'crossgram_mithka.exe missing' }
+          New-Item -ItemType Directory -Force dist\package | Out-Null
+          Copy-Item $bundle dist\package\CrossgramMithka -Recurse
+          Compress-Archive -Path dist\package\CrossgramMithka -DestinationPath "dist\crossgram-mithka-${{ needs.prepare.outputs.version }}-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-desktop-${{ matrix.platform }}
+          path: dist/crossgram-mithka-${{ needs.prepare.outputs.version }}-${{ matrix.platform }}-*.${{ matrix.extension }}
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, android, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Verify packages and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(find release-assets -maxdepth 1 -type f | wc -l)" -eq 5
+          sha256sum release-assets/* | tee release-assets/SHA256SUMS.txt
+          gh release create "${{ needs.prepare.outputs.tag }}" release-assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Crossgram Mithka ${{ needs.prepare.outputs.version }}" \
+            --notes "Crossgram server switching and direct media downloads for Mithka. Builds use a fallback API identity intended for Crossgram-compatible custom servers; official Telegram login requires a maintainer-provided api_id/api_hash build." \
+            --latest

@@ -5,6 +5,7 @@ import {
   insertAfterOnce,
   insertBeforeOnce,
   replaceAllExact,
+  replaceEvery,
   replaceOnce,
 } from "../src/core/text-edit.js";
 
@@ -14,6 +15,7 @@ describe("semantic text edits", () => {
     expect(insertBeforeOnce("a\nb", "b", "!", "!", "x")).toBe("a\n!b");
     expect(replaceOnce("a\nb", "b", "c", "c", "x")).toBe("a\nc");
     expect(replaceAllExact("x x", "x", "y", 2, "never", "x")).toBe("y y");
+    expect(replaceEvery("x x", "x", "y", "never", "x")).toBe("y y");
   });
 
   it("is idempotent when the marker already exists", () => {
@@ -27,4 +29,3 @@ describe("semantic text edits", () => {
     expect(() => replaceAllExact("a", "a", "b", 2, "z", "x")).toThrow(/found 1/);
   });
 });
-

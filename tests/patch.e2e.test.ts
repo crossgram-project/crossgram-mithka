@@ -9,13 +9,22 @@ const sourceRoot = process.env.CROSSGRAM_MITHKA_SOURCE;
 const inputs = [
   ".github/workflows/google-play.yml",
   ".github/workflows/release.yml",
+  "android/app/build.gradle.kts",
+  "android/app/src/main/AndroidManifest.xml",
+  "ios/Runner.xcodeproj/project.pbxproj",
+  "ios/Runner/Info.plist",
   "ios/ci_scripts/ci_post_clone.sh",
   "lib/auth/login_view.dart",
   "lib/settings/settings_view.dart",
   "lib/tdlib/td_client.dart",
+  "linux/CMakeLists.txt",
+  "macos/Runner/Configs/AppInfo.xcconfig",
   "scripts/build-tdjson-android.sh",
   "scripts/build-tdjson-desktop.sh",
   "scripts/build-tdjson-ios.sh",
+  "windows/CMakeLists.txt",
+  "windows/runner/Runner.rc",
+  "windows/runner/main.cpp",
 ];
 
 describe("current Mithka source patch", () => {
@@ -40,16 +49,25 @@ describe("current Mithka source patch", () => {
     expect(first.changedFiles).toEqual([
       ".github/workflows/google-play.yml",
       ".github/workflows/release.yml",
+      "android/app/build.gradle.kts",
+      "android/app/src/main/AndroidManifest.xml",
+      "ios/Runner.xcodeproj/project.pbxproj",
+      "ios/Runner/Info.plist",
       "ios/ci_scripts/ci_post_clone.sh",
       "lib/auth/login_view.dart",
       "lib/settings/crossgram_server_config.dart",
       "lib/settings/crossgram_server_view.dart",
       "lib/settings/settings_view.dart",
       "lib/tdlib/td_client.dart",
+      "linux/CMakeLists.txt",
+      "macos/Runner/Configs/AppInfo.xcconfig",
       "scripts/build-tdjson-android.sh",
       "scripts/build-tdjson-desktop.sh",
       "scripts/build-tdjson-ios.sh",
       "test/crossgram_server_config_test.dart",
+      "windows/CMakeLists.txt",
+      "windows/runner/Runner.rc",
+      "windows/runner/main.cpp",
     ]);
     expect((await patchMithka(root)).changedFiles).toEqual([]);
 
@@ -59,6 +77,13 @@ describe("current Mithka source patch", () => {
     const settings = await readFile(path.join(root, "lib/settings/settings_view.dart"), "utf8");
     const desktop = await readFile(path.join(root, "scripts/build-tdjson-desktop.sh"), "utf8");
     const android = await readFile(path.join(root, "scripts/build-tdjson-android.sh"), "utf8");
+    const androidGradle = await readFile(path.join(root, "android/app/build.gradle.kts"), "utf8");
+    const androidManifest = await readFile(
+      path.join(root, "android/app/src/main/AndroidManifest.xml"),
+      "utf8",
+    );
+    const linux = await readFile(path.join(root, "linux/CMakeLists.txt"), "utf8");
+    const windows = await readFile(path.join(root, "windows/CMakeLists.txt"), "utf8");
 
     const option = client.indexOf("await queryTo(\n        crossgramTdlibOptionRequest");
     const parameters = client.indexOf("'@type': 'setTdlibParameters'", option);
@@ -72,5 +97,9 @@ describe("current Mithka source patch", () => {
     expect(desktop).toContain("CrossgramDirectDownload.cpp");
     expect(android).toContain("mithka-session-backup.patch");
     expect(android).toContain("corepack yarn patch:source --source");
+    expect(androidGradle).toContain('applicationId = "org.crossgram.mithka"');
+    expect(androidManifest).toContain('android:label="Crossgram Mithka"');
+    expect(linux).toContain('set(APPLICATION_ID "org.crossgram.mithka")');
+    expect(windows).toContain('set(BINARY_NAME "crossgram_mithka")');
   });
 });

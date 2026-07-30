@@ -66,3 +66,16 @@ export function replaceAllExact(
   return source.replaceAll(anchor, replacement);
 }
 
+export function replaceEvery(
+  source: string,
+  anchor: string,
+  replacement: string,
+  marker: string,
+  file: string,
+): string {
+  if (source.includes(marker)) return source;
+  if (!source.includes(anchor)) {
+    throw new PatchError(`${file}: missing anchor ${JSON.stringify(anchor)}`);
+  }
+  return source.replaceAll(anchor, replacement);
+}
