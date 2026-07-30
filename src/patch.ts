@@ -527,11 +527,16 @@ git -C "$HELPER_ROOT" clean -fdx`,
       source,
       "build_macos_openssl() {",
       `apply_crossgram_tdlib_patch() {
-  if [[ ! -f "$CROSSGRAM_TDLIB_PATCHER/package.json" ]]; then
+  if [[ ! -d "$CROSSGRAM_TDLIB_PATCHER/.git" ]]; then
     rm -rf "$CROSSGRAM_TDLIB_PATCHER"
-    git clone --depth 1 --branch "$CROSSGRAM_TDLIB_REF" \
-      "$CROSSGRAM_TDLIB_REPO" "$CROSSGRAM_TDLIB_PATCHER"
+    git init "$CROSSGRAM_TDLIB_PATCHER"
+    git -C "$CROSSGRAM_TDLIB_PATCHER" remote add origin \
+      "$CROSSGRAM_TDLIB_REPO"
   fi
+  git -C "$CROSSGRAM_TDLIB_PATCHER" fetch --depth 1 origin \
+    "$CROSSGRAM_TDLIB_REF"
+  git -C "$CROSSGRAM_TDLIB_PATCHER" reset --hard FETCH_HEAD
+  git -C "$CROSSGRAM_TDLIB_PATCHER" clean -fdx
   (
     cd "$CROSSGRAM_TDLIB_PATCHER"
     corepack yarn install --immutable
@@ -600,11 +605,16 @@ for patch_name in \
   git -C "$BUILD_DIR/td" apply --unidiff-zero --check "$patch_file"
   git -C "$BUILD_DIR/td" apply --unidiff-zero "$patch_file"
 done
-if [[ ! -f "$CROSSGRAM_TDLIB_PATCHER/package.json" ]]; then
+if [[ ! -d "$CROSSGRAM_TDLIB_PATCHER/.git" ]]; then
   rm -rf "$CROSSGRAM_TDLIB_PATCHER"
-  git clone --depth 1 --branch "$CROSSGRAM_TDLIB_REF" \
-    "$CROSSGRAM_TDLIB_REPO" "$CROSSGRAM_TDLIB_PATCHER"
+  git init "$CROSSGRAM_TDLIB_PATCHER"
+  git -C "$CROSSGRAM_TDLIB_PATCHER" remote add origin \
+    "$CROSSGRAM_TDLIB_REPO"
 fi
+git -C "$CROSSGRAM_TDLIB_PATCHER" fetch --depth 1 origin \
+  "$CROSSGRAM_TDLIB_REF"
+git -C "$CROSSGRAM_TDLIB_PATCHER" reset --hard FETCH_HEAD
+git -C "$CROSSGRAM_TDLIB_PATCHER" clean -fdx
 (
   cd "$CROSSGRAM_TDLIB_PATCHER"
   corepack yarn install --immutable
