@@ -101,10 +101,7 @@ const parametersReplacement = `  Future<void> _sendParameters(int clientId) asyn
       // can therefore be fire-and-forget on the official network path; waiting
       // for its response used to strand startup on the splash screen whenever
       // the response pump or an older tdjson build rejected the option.
-      _bindings.send(
-        clientId,
-        jsonEncode(crossgramTdlibOptionRequest(null)),
-      );
+      _bindings.send(clientId, jsonEncode(crossgramTdlibOptionRequest(null)));
     } else {
       try {
         await queryTo(
