@@ -119,7 +119,20 @@ const parametersReplacement = `  Future<void> _sendParameters(int clientId) asyn
     final dbDir = _databaseDirectory(slot);
     final filesDir = '$dbDir/files';
     final api = ApiCredentialsConfig.fromPrefs(_prefs);
-    final useCustomApi = api.isUsable;
+    final identity = resolveCrossgramTelegramApiIdentity(
+      customApiEnabled: api.enabled,
+      customApiId: api.apiId,
+      customApiHash: api.apiHash,
+      builtInApiId: Secrets.apiId,
+      builtInApiHash: Secrets.apiHash,
+      hasCustomServer: serverConfiguration != null,
+    );
+    if (identity == null) {
+      debugPrint(
+        '🌐 [Crossgram] Telegram API credentials are required for official servers',
+      );
+      return;
+    }
 
     _bindings.send(
       clientId,
@@ -132,8 +145,8 @@ const parametersReplacement = `  Future<void> _sendParameters(int clientId) asyn
         'use_chat_info_database': true,
         'use_message_database': true,
         'use_secret_chats': true,
-        'api_id': useCustomApi ? api.apiId : Secrets.apiId,
-        'api_hash': useCustomApi ? api.apiHash.trim() : Secrets.apiHash,
+        'api_id': identity.apiId,
+        'api_hash': identity.apiHash,
         'system_language_code': _safeSystemLanguageCode(),
         'device_model': api.resolvedDeviceModel(
           Platform.isIOS ? 'iPhone' : 'Android',
@@ -150,6 +163,37 @@ const parametersReplacement = `  Future<void> _sendParameters(int clientId) asyn
       _applySavedProxyToClientOnce(clientId);
     }
   }`;
+
+const credentialGateAnchor = `  Future<void> _startAfterCredentialCheck() async {
+    final customApi = await ApiCredentialsConfig.load();
+    if (!Secrets.isConfigured && !customApi.isUsable) {
+      _set(const AuthMissingCredentials());
+      return;
+    }
+
+`;
+
+const credentialGateReplacement = `  Future<void> _startAfterCredentialCheck() async {
+    final customApi = await ApiCredentialsConfig.load();
+    final preferences = await SharedPreferences.getInstance();
+    final serverConfiguration = CrossgramServerConfigurationStore.load(
+      preferences,
+      _client.activeSlot,
+    );
+    final identity = resolveCrossgramTelegramApiIdentity(
+      customApiEnabled: customApi.enabled,
+      customApiId: customApi.apiId,
+      customApiHash: customApi.apiHash,
+      builtInApiId: Secrets.apiId,
+      builtInApiHash: Secrets.apiHash,
+      hasCustomServer: serverConfiguration != null,
+    );
+    if (identity == null) {
+      _set(const AuthMissingCredentials());
+      return;
+    }
+
+`;
 
 const serverManagementMethods = `  String serverConfigurationRawForSlot(int slot) =>
       CrossgramServerConfigurationStore.loadRaw(_prefs, slot);
@@ -271,6 +315,30 @@ export async function patchMithka(root: string): Promise<PatchResult> {
     );
   });
 
+  await editFile(root, "lib/auth/auth_manager.dart", changedFiles, (source) => {
+    source = insertAfterOnce(
+      source,
+      "import 'package:mithka/notifications/scope_notification_settings.dart';",
+      "\nimport 'package:shared_preferences/shared_preferences.dart';",
+      "import 'package:shared_preferences/shared_preferences.dart';",
+      "lib/auth/auth_manager.dart",
+    );
+    source = insertAfterOnce(
+      source,
+      "import '../settings/api_credentials_config.dart';",
+      "\nimport '../settings/crossgram_server_config.dart';",
+      "import '../settings/crossgram_server_config.dart';",
+      "lib/auth/auth_manager.dart",
+    );
+    return replaceOnce(
+      source,
+      credentialGateAnchor,
+      credentialGateReplacement,
+      "final identity = resolveCrossgramTelegramApiIdentity(",
+      "lib/auth/auth_manager.dart",
+    );
+  });
+
   await editFile(root, "lib/auth/login_view.dart", changedFiles, (source) => {
     source = insertAfterOnce(
       source,
@@ -310,10 +378,11 @@ export async function patchMithka(root: string): Promise<PatchResult> {
   }
 
   Future<void> _openServerSetup() async {
+    final auth = context.read<AuthManager>();
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const CrossgramServerView(),
+        builder: (_) => CrossgramServerView(onSaved: auth.retryStart),
       ),
     );
   }
