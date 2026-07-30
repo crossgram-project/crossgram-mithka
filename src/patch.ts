@@ -512,7 +512,7 @@ CROSSGRAM_TDLIB_REF="\${CROSSGRAM_TDLIB_REF:-main}"`,
   )
   test -f "$TD_SOURCE/td/telegram/CrossgramDirectDownload.cpp"
   grep -q 'crossgram.getFileUrl' \
-    "$TD_SOURCE/td/telegram/CrossgramDirectDownload.cpp"
+    "$TD_SOURCE/td/generate/scheme/telegram_api.tl"
 }
 
 `,
@@ -625,7 +625,7 @@ export async function patchMithkaTdjsonHelper(root: string): Promise<PatchResult
   )
   test -f "$source/td/telegram/CrossgramDirectDownload.cpp"
   grep -q 'crossgram.getFileUrl' \
-    "$source/td/telegram/CrossgramDirectDownload.cpp"
+    "$source/td/generate/scheme/telegram_api.tl"
 }
 
 `,
@@ -655,7 +655,7 @@ export async function patchMithkaTdjsonHelper(root: string): Promise<PatchResult
   )
   test -f "$source/td/telegram/CrossgramDirectDownload.cpp"
   grep -q 'crossgram.getFileUrl' \
-    "$source/td/telegram/CrossgramDirectDownload.cpp"
+    "$source/td/generate/scheme/telegram_api.tl"
 }
 
 `,

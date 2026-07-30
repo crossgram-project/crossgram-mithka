@@ -44,9 +44,9 @@ describe("current mithka-tdjson helper patch", () => {
       expect(source.indexOf("apply_crossgram_patch")).toBeGreaterThan(-1);
       expect(source).toContain("CrossgramDirectDownload.cpp");
       expect(source).toContain("crossgram.getFileUrl");
+      expect(source).toContain("td/generate/scheme/telegram_api.tl");
       expect(source.indexOf("apply_crossgram_patch", source.lastIndexOf("apply_mithka_patches")))
         .toBeGreaterThan(source.lastIndexOf("apply_mithka_patches"));
     }
   });
 });
-
