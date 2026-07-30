@@ -6,6 +6,7 @@ import {
   insertAfterOnce,
   insertBeforeOnce,
   replaceAllExact,
+  replaceEvery,
   replaceOnce,
 } from "./core/text-edit.js";
 
@@ -343,9 +344,144 @@ export async function patchMithka(root: string): Promise<PatchResult> {
     );
   });
 
+  await patchBranding(root, changedFiles);
   await patchAppNativeBuilds(root, changedFiles);
   changedFiles.sort();
   return { changedFiles };
+}
+
+async function patchBranding(root: string, changedFiles: string[]): Promise<void> {
+  await editFile(root, "android/app/build.gradle.kts", changedFiles, (source) => {
+    source = replaceOnce(
+      source,
+      "ad\\\\.neko\\\\.mithka",
+      "org\\\\.crossgram\\\\.mithka",
+      "org\\\\.crossgram\\\\.mithka",
+      "android/app/build.gradle.kts",
+    );
+    return replaceOnce(
+      source,
+      'applicationId = "ad.neko.mithka"',
+      'applicationId = "org.crossgram.mithka"',
+      'applicationId = "org.crossgram.mithka"',
+      "android/app/build.gradle.kts",
+    );
+  });
+
+  await editFile(root, "android/app/src/main/AndroidManifest.xml", changedFiles, (source) =>
+    replaceEvery(
+      source,
+      'android:label="Mithka"',
+      'android:label="Crossgram Mithka"',
+      'android:label="Crossgram Mithka"',
+      "android/app/src/main/AndroidManifest.xml",
+    ));
+
+  await editFile(root, "linux/CMakeLists.txt", changedFiles, (source) => {
+    source = replaceOnce(
+      source,
+      'set(BINARY_NAME "mithka")',
+      'set(BINARY_NAME "crossgram_mithka")',
+      'set(BINARY_NAME "crossgram_mithka")',
+      "linux/CMakeLists.txt",
+    );
+    return replaceOnce(
+      source,
+      'set(APPLICATION_ID "ad.neko.mithka")',
+      'set(APPLICATION_ID "org.crossgram.mithka")',
+      'set(APPLICATION_ID "org.crossgram.mithka")',
+      "linux/CMakeLists.txt",
+    );
+  });
+
+  await editFile(root, "windows/CMakeLists.txt", changedFiles, (source) => replaceOnce(
+    source,
+    'set(BINARY_NAME "mithka")',
+    'set(BINARY_NAME "crossgram_mithka")',
+    'set(BINARY_NAME "crossgram_mithka")',
+    "windows/CMakeLists.txt",
+  ));
+
+  await editFile(root, "windows/runner/Runner.rc", changedFiles, (source) => {
+    if (source.includes('VALUE "ProductName", "Crossgram Mithka"')) return source;
+    for (const [from, to] of [
+      ['VALUE "CompanyName", "ad.neko"', 'VALUE "CompanyName", "Crossgram Project"'],
+      ['VALUE "FileDescription", "Mithka"', 'VALUE "FileDescription", "Crossgram Mithka"'],
+      ['VALUE "InternalName", "mithka"', 'VALUE "InternalName", "crossgram_mithka"'],
+      ['VALUE "OriginalFilename", "mithka.exe"', 'VALUE "OriginalFilename", "crossgram_mithka.exe"'],
+      ['VALUE "ProductName", "Mithka"', 'VALUE "ProductName", "Crossgram Mithka"'],
+    ] as const) {
+      if (!source.includes(from)) throw new Error(`windows/runner/Runner.rc: missing ${from}`);
+      source = source.replace(from, to);
+    }
+    return source;
+  });
+
+  await editFile(root, "windows/runner/main.cpp", changedFiles, (source) => {
+    source = replaceOnce(
+      source,
+      'window.Create(L"mithka", origin, size)',
+      'window.Create(L"Crossgram Mithka", origin, size)',
+      'window.Create(L"Crossgram Mithka", origin, size)',
+      "windows/runner/main.cpp",
+    );
+    return replaceOnce(
+      source,
+      'child->Create(L"Mithka Video", child_origin, child_size)',
+      'child->Create(L"Crossgram Mithka Video", child_origin, child_size)',
+      'child->Create(L"Crossgram Mithka Video", child_origin, child_size)',
+      "windows/runner/main.cpp",
+    );
+  });
+
+  await editFile(root, "macos/Runner/Configs/AppInfo.xcconfig", changedFiles, (source) => {
+    source = replaceOnce(
+      source,
+      "PRODUCT_NAME = Mithka",
+      "PRODUCT_NAME = Crossgram Mithka",
+      "PRODUCT_NAME = Crossgram Mithka",
+      "macos/Runner/Configs/AppInfo.xcconfig",
+    );
+    source = replaceOnce(
+      source,
+      "PRODUCT_BUNDLE_IDENTIFIER = ad.neko.mithka",
+      "PRODUCT_BUNDLE_IDENTIFIER = org.crossgram.mithka",
+      "PRODUCT_BUNDLE_IDENTIFIER = org.crossgram.mithka",
+      "macos/Runner/Configs/AppInfo.xcconfig",
+    );
+    return replaceOnce(
+      source,
+      "PRODUCT_COPYRIGHT = Copyright © 2026 ad.neko. All rights reserved.",
+      "PRODUCT_COPYRIGHT = Copyright © 2026 Crossgram contributors.",
+      "PRODUCT_COPYRIGHT = Copyright © 2026 Crossgram contributors.",
+      "macos/Runner/Configs/AppInfo.xcconfig",
+    );
+  });
+
+  await editFile(root, "ios/Runner/Info.plist", changedFiles, (source) => replaceEvery(
+    source,
+    "<string>Mithka</string>",
+    "<string>Crossgram Mithka</string>",
+    "<string>Crossgram Mithka</string>",
+    "ios/Runner/Info.plist",
+  ));
+
+  await editFile(root, "ios/Runner.xcodeproj/project.pbxproj", changedFiles, (source) => {
+    source = replaceEvery(
+      source,
+      "ad.neko.mithka",
+      "org.crossgram.mithka",
+      "org.crossgram.mithka",
+      "ios/Runner.xcodeproj/project.pbxproj",
+    );
+    return replaceEvery(
+      source,
+      "INFOPLIST_KEY_CFBundleDisplayName = Mithka;",
+      'INFOPLIST_KEY_CFBundleDisplayName = "Crossgram Mithka";',
+      'INFOPLIST_KEY_CFBundleDisplayName = "Crossgram Mithka";',
+      "ios/Runner.xcodeproj/project.pbxproj",
+    );
+  });
 }
 
 async function patchAppNativeBuilds(root: string, changedFiles: string[]): Promise<void> {
@@ -376,7 +512,7 @@ CROSSGRAM_TDLIB_REF="\${CROSSGRAM_TDLIB_REF:-main}"`,
   )
   test -f "$TD_SOURCE/td/telegram/CrossgramDirectDownload.cpp"
   grep -q 'crossgram.getFileUrl' \
-    "$TD_SOURCE/td/telegram/CrossgramDirectDownload.cpp"
+    "$TD_SOURCE/td/generate/scheme/telegram_api.tl"
 }
 
 `,
@@ -489,7 +625,7 @@ export async function patchMithkaTdjsonHelper(root: string): Promise<PatchResult
   )
   test -f "$source/td/telegram/CrossgramDirectDownload.cpp"
   grep -q 'crossgram.getFileUrl' \
-    "$source/td/telegram/CrossgramDirectDownload.cpp"
+    "$source/td/generate/scheme/telegram_api.tl"
 }
 
 `,
@@ -519,7 +655,7 @@ export async function patchMithkaTdjsonHelper(root: string): Promise<PatchResult
   )
   test -f "$source/td/telegram/CrossgramDirectDownload.cpp"
   grep -q 'crossgram.getFileUrl' \
-    "$source/td/telegram/CrossgramDirectDownload.cpp"
+    "$source/td/generate/scheme/telegram_api.tl"
 }
 
 `,

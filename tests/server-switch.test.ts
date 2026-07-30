@@ -28,4 +28,11 @@ describe("Mithka server switch feature", () => {
     expect(patcher).toContain("HeroAppIcons.server");
     expect(patcher).not.toMatch(/Icons\.dns|CupertinoIcons/);
   });
+
+  it("gives installable builds an independent Crossgram identity", async () => {
+    const patcher = await readFile(path.join(root, "src/patch.ts"), "utf8");
+    expect(patcher).toContain("org.crossgram.mithka");
+    expect(patcher).toContain("crossgram_mithka");
+    expect(patcher).toContain("Crossgram Mithka");
+  });
 });
