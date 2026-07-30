@@ -96,16 +96,24 @@ const parametersReplacement = `  Future<void> _sendParameters(int clientId) asyn
     if (slot == null) return;
 
     final serverConfiguration = serverConfigurationForSlot(slot);
-    try {
-      await queryTo(
-        crossgramTdlibOptionRequest(serverConfiguration),
-        clientId,
-      ).timeout(const Duration(seconds: 10));
-    } catch (error) {
-      debugPrint(
-        '🌐 [Crossgram] failed to configure server for slot $slot: $error',
-      );
-      return;
+    if (serverConfiguration == null) {
+      // TDLib preserves request order for a client. Clearing the custom option
+      // can therefore be fire-and-forget on the official network path; waiting
+      // for its response used to strand startup on the splash screen whenever
+      // the response pump or an older tdjson build rejected the option.
+      _bindings.send(clientId, jsonEncode(crossgramTdlibOptionRequest(null)));
+    } else {
+      try {
+        await queryTo(
+          crossgramTdlibOptionRequest(serverConfiguration),
+          clientId,
+        ).timeout(const Duration(seconds: 10));
+      } catch (error) {
+        debugPrint(
+          '🌐 [Crossgram] failed to configure server for slot $slot: $error',
+        );
+        return;
+      }
     }
 
     final dbDir = _databaseDirectory(slot);

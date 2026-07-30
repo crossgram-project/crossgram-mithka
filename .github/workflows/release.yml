@@ -100,11 +100,18 @@ jobs:
           unzip -q "$RUNNER_TEMP/tdjson.zip" -d "$RUNNER_TEMP/tdjson"
           install -m 0644 "$RUNNER_TEMP/tdjson/${{ matrix.abi }}/libtdjson.so" \
             "upstream/android/app/src/main/jniLibs/${{ matrix.abi }}/libtdjson.so"
-      - name: Write fallback API identity
+      - name: Write Telegram API identity
+        env:
+          CROSSGRAM_TELEGRAM_API_ID: ${{ secrets.CROSSGRAM_TELEGRAM_API_ID }}
+          CROSSGRAM_TELEGRAM_API_HASH: ${{ secrets.CROSSGRAM_TELEGRAM_API_HASH }}
         run: |
           cp upstream/lib/config/secrets_example.dart upstream/lib/config/secrets.dart
-          sed -i 's/static const int apiId = 0;/static const int apiId = 1;/' upstream/lib/config/secrets.dart
-          sed -i "s/static const String apiHash = '';/static const String apiHash = '00000000000000000000000000000000';/" upstream/lib/config/secrets.dart
+          if [ -n "$CROSSGRAM_TELEGRAM_API_ID" ] || [ -n "$CROSSGRAM_TELEGRAM_API_HASH" ]; then
+            : "${CROSSGRAM_TELEGRAM_API_ID:?set both Crossgram Telegram API secrets}"
+            : "${CROSSGRAM_TELEGRAM_API_HASH:?set both Crossgram Telegram API secrets}"
+            sed -i "s/static const int apiId = 0;/static const int apiId = $CROSSGRAM_TELEGRAM_API_ID;/" upstream/lib/config/secrets.dart
+            sed -i "s/static const String apiHash = '';/static const String apiHash = '$CROSSGRAM_TELEGRAM_API_HASH';/" upstream/lib/config/secrets.dart
+          fi
       - name: Resolve Flutter dependencies
         working-directory: upstream
         run: flutter pub get
@@ -201,12 +208,19 @@ jobs:
           CROSSGRAM_TDLIB_REF: ${{ env.CROSSGRAM_TDLIB_REF }}
           TD_BUILD_JOBS: '2'
         run: scripts/build-tdjson-desktop.sh "${{ matrix.platform }}" "native-libs/${{ matrix.library }}"
-      - name: Write fallback API identity
+      - name: Write Telegram API identity
         shell: bash
+        env:
+          CROSSGRAM_TELEGRAM_API_ID: ${{ secrets.CROSSGRAM_TELEGRAM_API_ID }}
+          CROSSGRAM_TELEGRAM_API_HASH: ${{ secrets.CROSSGRAM_TELEGRAM_API_HASH }}
         run: |
           cp upstream/lib/config/secrets_example.dart upstream/lib/config/secrets.dart
-          sed -i.bak 's/static const int apiId = 0;/static const int apiId = 1;/' upstream/lib/config/secrets.dart
-          sed -i.bak "s/static const String apiHash = '';/static const String apiHash = '00000000000000000000000000000000';/" upstream/lib/config/secrets.dart
+          if [ -n "$CROSSGRAM_TELEGRAM_API_ID" ] || [ -n "$CROSSGRAM_TELEGRAM_API_HASH" ]; then
+            : "${CROSSGRAM_TELEGRAM_API_ID:?set both Crossgram Telegram API secrets}"
+            : "${CROSSGRAM_TELEGRAM_API_HASH:?set both Crossgram Telegram API secrets}"
+            sed -i.bak "s/static const int apiId = 0;/static const int apiId = $CROSSGRAM_TELEGRAM_API_ID;/" upstream/lib/config/secrets.dart
+            sed -i.bak "s/static const String apiHash = '';/static const String apiHash = '$CROSSGRAM_TELEGRAM_API_HASH';/" upstream/lib/config/secrets.dart
+          fi
       - name: Resolve Flutter dependencies
         working-directory: upstream
         run: flutter pub get
@@ -286,5 +300,5 @@ jobs:
           gh release create "${{ needs.prepare.outputs.tag }}" release-assets/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Crossgram Mithka ${{ needs.prepare.outputs.version }}" \
-            --notes "Crossgram server switching and direct media downloads for Mithka. Builds use a fallback API identity intended for Crossgram-compatible custom servers; official Telegram login requires a maintainer-provided api_id/api_hash build." \
+            --notes "Crossgram server switching and direct media downloads for Mithka. When maintainer API credentials are not configured, the app opens its Telegram API credential setup on first launch instead of attempting startup with an invalid fallback identity." \
             --latest
