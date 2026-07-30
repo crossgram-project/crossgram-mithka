@@ -147,10 +147,7 @@ class _CrossgramServerViewState extends State<CrossgramServerView> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Text(
                         _error!,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.tagRed,
-                        ),
+                        style: TextStyle(fontSize: 13, color: AppTheme.tagRed),
                       ),
                     ),
                   Padding(
