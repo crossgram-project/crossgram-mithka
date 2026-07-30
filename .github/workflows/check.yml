@@ -1,0 +1,83 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  patcher:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn check
+      - name: Clone current Mithka master
+        run: git clone --depth 1 --branch master https://github.com/iebb/mithka.git upstream
+      - name: Verify semantic patch against real source
+        env:
+          CROSSGRAM_MITHKA_SOURCE: upstream
+        run: yarn e2e:source
+      - name: Patch real source
+        run: yarn patch:source --source upstream
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+      - name: Prepare Flutter test checkout
+        run: cp upstream/lib/config/secrets_example.dart upstream/lib/config/secrets.dart
+      - name: Resolve Flutter dependencies
+        working-directory: upstream
+        run: flutter pub get
+      - name: Verify Dart formatting
+        working-directory: upstream
+        run: >-
+          dart format --output=none --set-exit-if-changed
+          lib/settings/crossgram_server_config.dart
+          lib/settings/crossgram_server_view.dart
+          lib/tdlib/td_client.dart
+          lib/auth/login_view.dart
+          lib/settings/settings_view.dart
+          test/crossgram_server_config_test.dart
+      - name: Run Crossgram Dart tests
+        working-directory: upstream
+        run: flutter test test/crossgram_server_config_test.dart
+      - name: Analyze patched integration
+        working-directory: upstream
+        run: >-
+          flutter analyze
+          lib/settings/crossgram_server_config.dart
+          lib/settings/crossgram_server_view.dart
+          lib/tdlib/td_client.dart
+          lib/auth/login_view.dart
+          lib/settings/settings_view.dart
+
+  native-helper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - name: Clone pinned Mithka TDLib helper
+        run: >-
+          git clone --depth 1
+          --branch tdlib-1.8.66-1b08c83bc078-rebuild-29623073124-1
+          https://github.com/iebb/mithka-tdjson.git native-helper
+      - name: Verify helper patch against real source
+        env:
+          CROSSGRAM_MITHKA_TDJSON_SOURCE: native-helper
+        run: yarn e2e:native-helper
+      - name: Patch helper scripts
+        run: yarn patch:native-helper --source native-helper
+      - name: Parse native build scripts
+        run: |
+          bash -n native-helper/scripts/build-android-libs.sh
+          bash -n native-helper/scripts/build-ios-xcframework.sh
+

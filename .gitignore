@@ -1,0 +1,14 @@
+node_modules/
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+coverage/
+dist/
+*.log
+upstream/
+.native-helper/
+.crossgram-tdlib/
+

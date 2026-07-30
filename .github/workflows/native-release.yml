@@ -1,0 +1,163 @@
+name: Build combined TDLib assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Replace an existing combined TDLib release
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: crossgram-mithka-native-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  MITHKA_TDJSON_REF: tdlib-1.8.66-1b08c83bc078-rebuild-29623073124-1
+  TD_COMMIT: 1b08c83bc07888e4b0a6150d36c1364ff03cf930
+  CROSSGRAM_TDLIB_REF: a48b04575e4163b3c005812b889f23f581aa69bb
+  RELEASE_TAG: tdlib-1.8.66-1b08c83bc078-crossgram-a48b045
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.release.outputs.should_build }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_BUILD: ${{ inputs.force || false }}
+        run: |
+          should_build=true
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$FORCE_BUILD" = "true" ]; then
+              gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            else
+              should_build=false
+            fi
+          fi
+          echo "should_build=$should_build" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/checkout@v4
+        with:
+          repository: iebb/mithka-tdjson
+          ref: ${{ env.MITHKA_TDJSON_REF }}
+          path: .native-helper
+      - uses: actions/checkout@v4
+        with:
+          repository: crossgram-project/crossgram-tdlib
+          ref: ${{ env.CROSSGRAM_TDLIB_REF }}
+          path: .crossgram-tdlib
+      - name: Patch native helper
+        run: yarn patch:native-helper --source .native-helper
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake gperf libssl-dev ninja-build zip
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" >/dev/null 2>&1 || true
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: .native-helper/build/android-api23
+          key: crossgram-mithka-android-${{ matrix.abi }}-${{ env.TD_COMMIT }}-${{ env.CROSSGRAM_TDLIB_REF }}
+      - name: Build combined Android tdjson
+        env:
+          CROSSGRAM_TDLIB_PATCHER: ${{ github.workspace }}/.crossgram-tdlib
+          TD_ENABLE_LTO: OFF
+        run: .native-helper/scripts/build-android-libs.sh ${{ matrix.abi }}
+      - name: Verify Android package
+        run: |
+          unzip -q ".native-helper/dist/tdjson-android-${{ matrix.abi }}.zip" -d "$RUNNER_TEMP/tdjson"
+          test -s "$RUNNER_TEMP/tdjson/${{ matrix.abi }}/libtdjson.so"
+          nm -D "$RUNNER_TEMP/tdjson/${{ matrix.abi }}/libtdjson.so" | grep ' td_create_client_id$'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tdjson-android-${{ matrix.abi }}
+          path: .native-helper/dist/tdjson-android-${{ matrix.abi }}.zip
+          if-no-files-found: error
+
+  ios:
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/checkout@v4
+        with:
+          repository: iebb/mithka-tdjson
+          ref: ${{ env.MITHKA_TDJSON_REF }}
+          path: .native-helper
+      - uses: actions/checkout@v4
+        with:
+          repository: crossgram-project/crossgram-tdlib
+          ref: ${{ env.CROSSGRAM_TDLIB_REF }}
+          path: .crossgram-tdlib
+      - name: Patch native helper
+        run: yarn patch:native-helper --source .native-helper
+      - name: Install native build dependencies
+        run: brew install cmake ninja
+      - uses: actions/cache@v4
+        with:
+          path: .native-helper/build/ios-min13.0
+          key: crossgram-mithka-ios-${{ env.TD_COMMIT }}-${{ env.CROSSGRAM_TDLIB_REF }}
+      - name: Build combined iOS tdjson
+        env:
+          CROSSGRAM_TDLIB_PATCHER: ${{ github.workspace }}/.crossgram-tdlib
+        run: .native-helper/scripts/build-ios-xcframework.sh
+      - name: Verify iOS package
+        run: |
+          unzip -q .native-helper/dist/tdjson-ios.xcframework.zip -d "$RUNNER_TEMP/tdjson-ios"
+          test -f "$RUNNER_TEMP/tdjson-ios/tdjson.xcframework/Info.plist"
+          find "$RUNNER_TEMP/tdjson-ios/tdjson.xcframework" -name tdjson -type f -exec file {} \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tdjson-ios
+          path: .native-helper/dist/tdjson-ios.xcframework.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, android, ios]
+    if: needs.prepare.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish immutable combined TDLib release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(find release-assets -maxdepth 1 -name '*.zip' | wc -l)" -eq 4
+          sha256sum release-assets/*.zip | tee release-assets/SHA256SUMS.txt
+          gh release create "$RELEASE_TAG" release-assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Mithka TDLib with Crossgram ($TD_COMMIT)" \
+            --notes "Mithka's session backup, installed themes, community info and transfer boost patches followed by crossgram-tdlib@$CROSSGRAM_TDLIB_REF, including direct media downloads." \
+            --latest=false
+

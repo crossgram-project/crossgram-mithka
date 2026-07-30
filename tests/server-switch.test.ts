@@ -1,0 +1,31 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const root = path.resolve(import.meta.dirname, "..");
+
+describe("Mithka server switch feature", () => {
+  it("ships the shared option, normalization vectors and database isolation", async () => {
+    const config = await readFile(
+      path.join(root, "features/server-switch/files/lib/settings/crossgram_server_config.dart"),
+      "utf8",
+    );
+    const tests = await readFile(
+      path.join(root, "features/server-switch/files/test/crossgram_server_config_test.dart"),
+      "utf8",
+    );
+
+    expect(config).toContain("x_crossgram_server_configuration");
+    expect(config).toContain("sha256.convert");
+    expect(config).toContain("optionValueEmpty");
+    expect(config).toContain("$official/crossgram/${configuration.databaseNamespace}");
+    expect(tests).toContain("crossgram-7d278243600017a2");
+    expect(tests).toContain("347c7018a8b923139e47");
+  });
+
+  it("uses project-owned server icons in login and settings patches", async () => {
+    const patcher = await readFile(path.join(root, "src/patch.ts"), "utf8");
+    expect(patcher).toContain("HeroAppIcons.server");
+    expect(patcher).not.toMatch(/Icons\.dns|CupertinoIcons/);
+  });
+});
