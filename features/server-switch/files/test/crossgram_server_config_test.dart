@@ -20,6 +20,13 @@ String configuration({String extra = ''}) =>
   "rsa_key": ${_jsonString(rsaKey)}$extra
 }''';
 
+String sharedVectorConfiguration() => configuration(
+  extra:
+      ',\n  "dcs": ['
+      '{"id": 2, "ip": "127.0.0.2", "port": 8443}'
+      ']',
+);
+
 String _jsonString(String value) =>
     '"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')}"';
 
@@ -27,12 +34,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('normalizes datacenters and matches the shared stable vectors', () {
-    final parsed = CrossgramServerConfiguration.parse(configuration());
+    final parsed = CrossgramServerConfiguration.parse(
+      sharedVectorConfiguration(),
+    );
 
     expect(parsed.id, 'crossgram-7d278243600017a2');
     expect(parsed.databaseNamespace, '347c7018a8b923139e47');
     expect(parsed.datacenters.map((dc) => dc.id), [1, 2, 3, 4, 5]);
-    expect(parsed.datacenters.every((dc) => dc.ip == '127.0.0.1'), isTrue);
+    expect(parsed.datacenters.singleWhere((dc) => dc.id == 2).ip, '127.0.0.2');
     expect(
       CrossgramServerConfiguration.parse(parsed.serialize()).serialize(),
       parsed.serialize(),
@@ -62,7 +71,9 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({});
       final preferences = await SharedPreferences.getInstance();
-      final parsed = CrossgramServerConfiguration.parse(configuration());
+      final parsed = CrossgramServerConfiguration.parse(
+        sharedVectorConfiguration(),
+      );
 
       await CrossgramServerConfigurationStore.save(preferences, 3, parsed);
       expect(
