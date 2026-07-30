@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 
 describe("Crossgram Mithka release startup contract", () => {
   it("embeds the project API identity and keeps secrets as an override", async () => {
-    const workflow = await readFile(path.resolve(".github/workflows/release.yml"), "utf8");
+    const [workflow, readme] = await Promise.all([
+      readFile(path.resolve(".github/workflows/release.yml"), "utf8"),
+      readFile(path.resolve("README.md"), "utf8"),
+    ]);
 
     expect(workflow).toContain("CROSSGRAM_TELEGRAM_API_ID");
     expect(workflow).toContain("CROSSGRAM_TELEGRAM_API_HASH");
@@ -16,5 +19,7 @@ describe("Crossgram Mithka release startup contract", () => {
     expect(workflow).not.toContain("static const int apiId = 1;");
     expect(workflow).not.toContain("00000000000000000000000000000000");
     expect(workflow).toContain("repository secrets can override it");
+    expect(readme).toContain("use the Crossgram Telegram API identity by default");
+    expect(readme).not.toContain("release maintainers must supply");
   });
 });
