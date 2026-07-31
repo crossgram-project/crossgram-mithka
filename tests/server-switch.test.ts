@@ -37,6 +37,11 @@ describe("Mithka server switch feature", () => {
     expect(view).toContain("TdClient.shared.hasActiveClient");
     expect(view).toContain("widget.onSaved?.call()");
     expect(patcher).toContain("CrossgramServerView(onSaved: auth.retryStart)");
+    expect(patcher).toContain("TDLib preserves request order for each client");
+    expect(patcher).toContain(
+      "jsonEncode(crossgramTdlibOptionRequest(serverConfiguration))",
+    );
+    expect(patcher).not.toContain(".timeout(const Duration(seconds: 10))");
   });
 
   it("uses project-owned server icons in login and settings patches", async () => {

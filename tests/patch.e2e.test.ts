@@ -92,17 +92,18 @@ describe("current Mithka source patch", () => {
     const linux = await readFile(path.join(root, "linux/CMakeLists.txt"), "utf8");
     const windows = await readFile(path.join(root, "windows/CMakeLists.txt"), "utf8");
 
-    const officialOption = client.indexOf("jsonEncode(crossgramTdlibOptionRequest(null))");
-    const customOption = client.indexOf(
+    const serverOption = client.indexOf(
+      "jsonEncode(crossgramTdlibOptionRequest(serverConfiguration))",
+    );
+    const parameters = client.indexOf("'@type': 'setTdlibParameters'", serverOption);
+    expect(serverOption).toBeGreaterThan(-1);
+    expect(parameters).toBeGreaterThan(serverOption);
+    expect(client).toContain(
+      "jsonEncode(crossgramTdlibOptionRequest(serverConfiguration))",
+    );
+    expect(client).not.toContain(
       "await queryTo(\n          crossgramTdlibOptionRequest(serverConfiguration)",
     );
-    const parameters = client.indexOf("'@type': 'setTdlibParameters'", officialOption);
-    expect(officialOption).toBeGreaterThan(-1);
-    expect(customOption).toBeGreaterThan(officialOption);
-    expect(parameters).toBeGreaterThan(customOption);
-    expect(client).toContain("if (serverConfiguration == null)");
-    expect(client).toContain("jsonEncode(crossgramTdlibOptionRequest(null))");
-    expect(client).toContain("await queryTo(\n          crossgramTdlibOptionRequest(serverConfiguration)");
     expect(client).toContain("Future<void> applyServerConfiguration(");
     expect(client).toContain("CrossgramServerConfigurationStore.databaseDirectory(");
     expect(client).toContain("'api_id': identity.apiId");
