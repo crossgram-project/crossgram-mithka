@@ -336,8 +336,11 @@ export async function patchMithka(root: string): Promise<PatchResult> {
     source = replaceOnce(
       source,
       "    await _client.start();",
-      `    await _client.start();
-    unawaited(_recoverInitializingState());`,
+      `    // Start the watchdog before awaiting TDLib startup. A damaged or
+    // incompatible persisted profile can stall inside start(), so scheduling
+    // recovery afterwards would leave the splash screen up forever.
+    unawaited(_recoverInitializingState());
+    await _client.start();`,
       "unawaited(_recoverInitializingState())",
       "lib/auth/auth_manager.dart",
     );
@@ -345,10 +348,21 @@ export async function patchMithka(root: string): Promise<PatchResult> {
       source,
       "  void retryStart() {",
       `  Future<void> _recoverInitializingState() async {
+    await Future<void>.delayed(const Duration(seconds: 8));
+    if (_step is! AuthInitializing) return;
+
+    if (!_client.hasActiveClient) {
+      debugPrint(
+        '🌐 [Crossgram] TDLib startup still has no active client; exposing recovery UI',
+      );
+      _set(const AuthWaitPhoneNumber());
+      return;
+    }
+
     try {
       final state = await _client
           .query({'@type': 'getAuthorizationState'})
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 2));
       if (_step is AuthInitializing) _handle(state);
     } catch (error) {
       debugPrint('🌐 [Crossgram] initial authorization state timed out: $error');

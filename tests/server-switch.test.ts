@@ -43,6 +43,15 @@ describe("Mithka server switch feature", () => {
     );
     expect(patcher).not.toContain(".timeout(const Duration(seconds: 10))");
     expect(patcher).toContain("Future<void> _recoverInitializingState()");
+    const watchdog = patcher.indexOf("unawaited(_recoverInitializingState())");
+    const start = patcher.indexOf("await _client.start()", watchdog);
+    expect(watchdog).toBeGreaterThan(-1);
+    expect(start).toBeGreaterThan(watchdog);
+    expect(patcher).toContain(
+      "await Future<void>.delayed(const Duration(seconds: 8))",
+    );
+    expect(patcher).toContain("if (!_client.hasActiveClient)");
+    expect(patcher).toContain("exposing recovery UI");
     expect(patcher).toContain("_set(const AuthWaitPhoneNumber())");
     expect(patcher).toContain("forcing client recreation after close timeout");
   });
