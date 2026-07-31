@@ -111,8 +111,17 @@ describe("current Mithka source patch", () => {
     expect(auth).toContain("final identity = resolveCrossgramTelegramApiIdentity(");
     expect(auth).toContain("CrossgramServerConfigurationStore.load(");
     expect(auth).toContain("unawaited(_recoverInitializingState())");
+    const startupWatchdog = auth.indexOf("unawaited(_recoverInitializingState())");
+    const clientStart = auth.indexOf("await _client.start()", startupWatchdog);
+    expect(startupWatchdog).toBeGreaterThan(-1);
+    expect(clientStart).toBeGreaterThan(startupWatchdog);
     expect(auth).toContain("Future<void> _recoverInitializingState()");
-    expect(auth).toContain(".timeout(const Duration(seconds: 8))");
+    expect(auth).toContain(
+      "await Future<void>.delayed(const Duration(seconds: 8))",
+    );
+    expect(auth).toContain("if (!_client.hasActiveClient)");
+    expect(auth).toContain(".timeout(const Duration(seconds: 2))");
+    expect(auth).toContain("exposing recovery UI");
     expect(auth).toContain("_set(const AuthWaitPhoneNumber())");
     expect(login).toContain("CrossgramServerView(onSaved: auth.retryStart)");
     expect(serverView).toContain("SharedPreferences.getInstance()");
