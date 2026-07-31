@@ -42,6 +42,9 @@ describe("Mithka server switch feature", () => {
       "jsonEncode(crossgramTdlibOptionRequest(serverConfiguration))",
     );
     expect(patcher).not.toContain(".timeout(const Duration(seconds: 10))");
+    expect(patcher).toContain("Future<void> _recoverInitializingState()");
+    expect(patcher).toContain("_set(const AuthWaitPhoneNumber())");
+    expect(patcher).toContain("forcing client recreation after close timeout");
   });
 
   it("uses project-owned server icons in login and settings patches", async () => {

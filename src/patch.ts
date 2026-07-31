@@ -210,6 +210,13 @@ const serverManagementMethods = `  String serverConfigurationRawForSlot(int slot
     _bindings.send(oldClientId, jsonEncode({'@type': 'close'}));
     try {
       await closed.future.timeout(const Duration(seconds: 15));
+    } on TimeoutException catch (error) {
+      // A client whose initialization never completed may not acknowledge
+      // close. Continue with local cleanup so the user can recover by changing
+      // the server instead of leaving the Server page disabled forever.
+      debugPrint(
+        '🌐 [Crossgram] forcing client recreation after close timeout: $error',
+      );
     } finally {
       if (identical(_clientClosedWaiters[oldClientId], closed)) {
         _clientClosedWaiters.remove(oldClientId);
@@ -319,11 +326,41 @@ export async function patchMithka(root: string): Promise<PatchResult> {
       "import '../settings/crossgram_server_config.dart';",
       "lib/auth/auth_manager.dart",
     );
-    return replaceOnce(
+    source = replaceOnce(
       source,
       credentialGateAnchor,
       credentialGateReplacement,
       "final identity = resolveCrossgramTelegramApiIdentity(",
+      "lib/auth/auth_manager.dart",
+    );
+    source = replaceOnce(
+      source,
+      "    await _client.start();",
+      `    await _client.start();
+    unawaited(_recoverInitializingState());`,
+      "unawaited(_recoverInitializingState())",
+      "lib/auth/auth_manager.dart",
+    );
+    return insertBeforeOnce(
+      source,
+      "  void retryStart() {",
+      `  Future<void> _recoverInitializingState() async {
+    try {
+      final state = await _client
+          .query({'@type': 'getAuthorizationState'})
+          .timeout(const Duration(seconds: 8));
+      if (_step is AuthInitializing) _handle(state);
+    } catch (error) {
+      debugPrint('🌐 [Crossgram] initial authorization state timed out: $error');
+      _client.sendParametersForActiveClient();
+      if (_step is AuthInitializing) {
+        _set(const AuthWaitPhoneNumber());
+      }
+    }
+  }
+
+`,
+      "Future<void> _recoverInitializingState()",
       "lib/auth/auth_manager.dart",
     );
   });
