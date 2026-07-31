@@ -110,9 +110,14 @@ describe("current Mithka source patch", () => {
     expect(client).toContain("hasCustomServer: serverConfiguration != null");
     expect(auth).toContain("final identity = resolveCrossgramTelegramApiIdentity(");
     expect(auth).toContain("CrossgramServerConfigurationStore.load(");
+    expect(auth).toContain("unawaited(_recoverInitializingState())");
+    expect(auth).toContain("Future<void> _recoverInitializingState()");
+    expect(auth).toContain(".timeout(const Duration(seconds: 8))");
+    expect(auth).toContain("_set(const AuthWaitPhoneNumber())");
     expect(login).toContain("CrossgramServerView(onSaved: auth.retryStart)");
     expect(serverView).toContain("SharedPreferences.getInstance()");
     expect(serverView).toContain("if (TdClient.shared.hasActiveClient)");
+    expect(client).toContain("forcing client recreation after close timeout");
     expect(settings).toContain("HeroAppIcons.server");
     expect(desktop).toContain("apply_crossgram_tdlib_patch");
     expect(desktop).toContain("CrossgramDirectDownload.cpp");
