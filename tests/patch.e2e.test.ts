@@ -16,6 +16,8 @@ const inputs = [
   "ios/ci_scripts/ci_post_clone.sh",
   "lib/auth/auth_manager.dart",
   "lib/auth/login_view.dart",
+  "lib/main.dart",
+  "lib/notifications/notification_controller.dart",
   "lib/settings/settings_view.dart",
   "lib/tdlib/td_client.dart",
   "linux/CMakeLists.txt",
@@ -57,6 +59,8 @@ describe("current Mithka source patch", () => {
       "ios/ci_scripts/ci_post_clone.sh",
       "lib/auth/auth_manager.dart",
       "lib/auth/login_view.dart",
+      "lib/main.dart",
+      "lib/notifications/notification_controller.dart",
       "lib/settings/crossgram_server_config.dart",
       "lib/settings/crossgram_server_view.dart",
       "lib/settings/settings_view.dart",
@@ -77,6 +81,11 @@ describe("current Mithka source patch", () => {
       .replaceAll("\r\n", "\n");
     const auth = await readFile(path.join(root, "lib/auth/auth_manager.dart"), "utf8");
     const login = await readFile(path.join(root, "lib/auth/login_view.dart"), "utf8");
+    const main = await readFile(path.join(root, "lib/main.dart"), "utf8");
+    const notifications = await readFile(
+      path.join(root, "lib/notifications/notification_controller.dart"),
+      "utf8",
+    );
     const serverView = await readFile(
       path.join(root, "lib/settings/crossgram_server_view.dart"),
       "utf8",
@@ -123,6 +132,13 @@ describe("current Mithka source patch", () => {
     expect(auth).toContain(".timeout(const Duration(seconds: 2))");
     expect(auth).toContain("exposing recovery UI");
     expect(auth).toContain("_set(const AuthWaitPhoneNumber())");
+    expect(notifications).toContain("WindowsInitializationSettings(");
+    expect(notifications).toContain("CrossgramProject.CrossgramMithka");
+    expect(notifications).toContain("91476cab-1c37-54a5-a107-03952c21983a");
+    expect(notifications).toContain("local notification initialization failed");
+    expect(notifications).toContain("_notificationsAvailable = false");
+    expect(main).toContain("NotificationController.shared.start(widget.prefs).catchError");
+    expect(main).toContain("notification startup failed");
     expect(login).toContain("CrossgramServerView(onSaved: auth.retryStart)");
     expect(serverView).toContain("SharedPreferences.getInstance()");
     expect(serverView).toContain("if (TdClient.shared.hasActiveClient)");

@@ -379,6 +379,96 @@ export async function patchMithka(root: string): Promise<PatchResult> {
     );
   });
 
+  await editFile(root, "lib/notifications/notification_controller.dart", changedFiles, (source) => {
+    return replaceOnce(
+      source,
+      `    await _plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+          defaultPresentBanner: false,
+          defaultPresentList: false,
+          defaultPresentSound: false,
+          defaultPresentBadge: false,
+        ),
+        macOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+          defaultPresentBanner: false,
+          defaultPresentList: false,
+          defaultPresentSound: false,
+          defaultPresentBadge: false,
+        ),
+      ),
+      onDidReceiveNotificationResponse: _openNotification,
+    );`,
+      `    try {
+      await _plugin.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+            defaultPresentBanner: false,
+            defaultPresentList: false,
+            defaultPresentSound: false,
+            defaultPresentBadge: false,
+          ),
+          macOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+            defaultPresentBanner: false,
+            defaultPresentList: false,
+            defaultPresentSound: false,
+            defaultPresentBadge: false,
+          ),
+          windows: WindowsInitializationSettings(
+            appName: 'Crossgram Mithka',
+            appUserModelId: 'CrossgramProject.CrossgramMithka',
+            guid: '91476cab-1c37-54a5-a107-03952c21983a',
+          ),
+        ),
+        onDidReceiveNotificationResponse: _openNotification,
+      );
+    } catch (error, stackTrace) {
+      _notificationsAvailable = false;
+      debugPrint(
+        '🔔 [Crossgram] local notification initialization failed: $error',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+      _sub = _client.subscribeAll().listen(_handle);
+      _ready = true;
+      return;
+    }`,
+      "WindowsInitializationSettings(",
+      "lib/notifications/notification_controller.dart",
+    );
+  });
+
+  await editFile(root, "lib/main.dart", changedFiles, (source) => {
+    return replaceOnce(
+      source,
+      "    NotificationController.shared.start(widget.prefs);",
+      `    unawaited(
+      NotificationController.shared.start(widget.prefs).catchError((
+        Object error,
+        StackTrace stackTrace,
+      ) {
+        debugPrint('🔔 [Crossgram] notification startup failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }),
+    );`,
+      "notification startup failed",
+      "lib/main.dart",
+    );
+  });
+
   await editFile(root, "lib/auth/login_view.dart", changedFiles, (source) => {
     source = insertAfterOnce(
       source,
