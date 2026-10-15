@@ -1,23 +1,15 @@
-# Crossgram Mithka
+# Crossgram Mithka Patcher
 
-`crossgram-mithka` turns the current [`iebb/mithka`](https://github.com/iebb/mithka)
-`master` source into a Crossgram client. It is a semantic, idempotent patcher rather
-than a stale source fork.
+向 [`iebb/mithka`](https://github.com/iebb/mithka) 注入按账号槽位隔离的 Crossgram 服务器切换与 `bridge-media:` 直连下载能力。
 
-The generated client adds:
+## 注入特性
 
-- per-account-slot server configuration from the login screen and Settings;
-- strict Crossgram JSON validation and the shared stable configuration identifiers;
-- `setOption(x_crossgram_server_configuration)` completion before
-  `setTdlibParameters`;
-- separate official/custom TDLib database directories;
-- targeted TDLib client recreation after changing one account's server;
-- Mithka's existing native TDLib extensions followed by the shared
-  [`crossgram-tdlib`](https://github.com/crossgram-project/crossgram-tdlib) patch;
-- Crossgram direct document/photo downloads with exact HTTP Range validation and
-  relay fallback, inherited from `crossgram-tdlib`.
+- 在登录页与设置页提供按账号槽位隔离的服务器配置。
+- 在 `setTdlibParameters` 前下发 `setOption(x_crossgram_server_configuration)`。
+- 隔离官方服务器与自定义服务器的 TDLib 数据库目录（`tdlib[/account-N]/crossgram/<namespace>`），切换服务器后自动重建对应 TDLib 实例。
+- 保留 Mithka 原有的 TDLib 扩展补丁（会话备份、云端主题、社区信息与传输加速），并在其后叠加 [`crossgram-tdlib`](https://github.com/crossgram-project/crossgram-tdlib) 补丁（支持服务器切换与 HTTP `Range` 媒体直连下载）。
 
-## Patch current Mithka
+## 使用方法
 
 ```bash
 git clone --branch master https://github.com/iebb/mithka.git upstream
@@ -25,44 +17,14 @@ corepack yarn install --immutable
 corepack yarn patch:source --source upstream
 ```
 
-The patch changes the Dart app, desktop and Android source-build scripts, iOS
-artifact URLs, and Mithka's release workflows. Official Telegram paths are left
-unchanged; custom server databases use
-`tdlib[/account-N]/crossgram/<configuration-namespace>`.
+## 发布与凭据
 
-## Combined native assets
+发布构建默认使用 Crossgram 项目的 Telegram API 凭据；可通过同时设置 `CROSSGRAM_TELEGRAM_API_ID` 与 `CROSSGRAM_TELEGRAM_API_HASH` 覆盖（仅设置其中一项会使构建失败）。
 
-Mithka needs its own TDLib patches for session backup, installed cloud themes,
-community information and transfer boost. They cannot be replaced by a plain
-Crossgram TDLib binary. The `Build combined TDLib assets` workflow builds Android
-and iOS libraries in this order:
-
-1. pinned upstream TDLib;
-2. all required Mithka patches;
-3. pinned `crossgram-tdlib`, including direct downloads.
-
-It publishes the three Android ABI archives, the iOS XCFramework and SHA-256
-checksums under the immutable release tag used by the app patch.
-
-## Tests
+## 测试与验证
 
 ```bash
 corepack yarn check
 CROSSGRAM_MITHKA_SOURCE=/path/to/mithka corepack yarn e2e:source
-CROSSGRAM_MITHKA_TDJSON_SOURCE=/path/to/mithka-tdjson \
-  corepack yarn e2e:native-helper
+CROSSGRAM_MITHKA_TDJSON_SOURCE=/path/to/mithka-tdjson corepack yarn e2e:native-helper
 ```
-
-CI also patches a fresh upstream checkout, runs Dart formatting and analysis,
-executes the generated Flutter unit tests, and parses both native build scripts.
-
-## Credentials
-
-Release builds use the Crossgram Telegram API identity by default, so official
-Telegram login does not require local credential setup. Maintainers may override
-it by setting both `CROSSGRAM_TELEGRAM_API_ID` and
-`CROSSGRAM_TELEGRAM_API_HASH`; a partial override fails the build.
-
-Crossgram custom servers may still provide their own Telegram-compatible API
-identity, independently of the release default.
-

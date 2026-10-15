@@ -19,7 +19,7 @@ describe("Crossgram Mithka release startup contract", () => {
     expect(workflow).not.toContain("static const int apiId = 1;");
     expect(workflow).not.toContain("00000000000000000000000000000000");
     expect(workflow).toContain("repository secrets can override it");
-    expect(readme).toContain("use the Crossgram Telegram API identity by default");
+    expect(readme).toContain("CROSSGRAM_TELEGRAM_API_ID");
     expect(readme).not.toContain("release maintainers must supply");
   });
 });
