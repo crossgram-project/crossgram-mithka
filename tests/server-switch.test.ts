@@ -51,20 +51,20 @@ describe("Mithka server switch feature", () => {
     expect(patcher).toContain(
       "jsonEncode(crossgramTdlibOptionRequest(serverConfiguration))",
     );
-    expect(patcher).toContain("final filesDir = joinCrossgramPath(dbDir, 'files');");
+    expect(patcher).toContain("final filesDir = _filesDirectory(slot);");
+    expect(patcher).toContain("return joinCrossgramPath(dbDir, 'files');");
+    expect(patcher).toContain("Future<void> applyServerConfiguration(");
+    expect(patcher).toContain("_retiredForReset.add(oldClientId);");
+    expect(patcher).toContain("if (!await _closeClientForSlot(slot)) {");
+    expect(patcher).toContain("unawaited(_persistLiveClientIds());");
+    expect(patcher).not.toContain("_persistDebugLiveClientIds");
     expect(patcher).not.toContain("path: ^1.9.0");
     expect(patcher).not.toContain(".timeout(const Duration(seconds: 10))");
-    expect(patcher).toContain("Future<void> _recoverInitializingState()");
-    const watchdog = patcher.indexOf("unawaited(_recoverInitializingState())");
-    const start = patcher.indexOf("await _client.start()", watchdog);
-    expect(watchdog).toBeGreaterThan(-1);
-    expect(start).toBeGreaterThan(watchdog);
     expect(patcher).toContain(
-      "await Future<void>.delayed(const Duration(seconds: 8))",
+      "final serverConfiguration = CrossgramServerConfigurationStore.load(",
     );
-    expect(patcher).toContain("if (!_client.hasActiveClient)");
-    expect(patcher).toContain("exposing recovery UI");
-    expect(patcher).toContain("_set(const AuthWaitPhoneNumber())");
+    expect(patcher).toContain("_credentialsMissing = identity == null;");
+    expect(patcher).not.toContain("_recoverInitializingState");
     expect(patcher).toContain("forcing client recreation after close timeout");
   });
 

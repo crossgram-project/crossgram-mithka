@@ -113,39 +113,36 @@ void main() {
     expect(custom?.apiHash, 'custom');
   });
 
-  test(
-    'stores configurations per slot and isolates custom databases',
-    () async {
-      final separator = Platform.pathSeparator;
-      SharedPreferences.setMockInitialValues({});
-      final preferences = await SharedPreferences.getInstance();
-      final parsed = CrossgramServerConfiguration.parse(
-        sharedVectorConfiguration(),
-      );
+  test('stores configurations per slot and isolates custom databases', () async {
+    final separator = Platform.pathSeparator;
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final parsed = CrossgramServerConfiguration.parse(
+      sharedVectorConfiguration(),
+    );
 
-      await CrossgramServerConfigurationStore.save(preferences, 3, parsed);
-      expect(
-        CrossgramServerConfigurationStore.load(preferences, 3)?.id,
-        parsed.id,
-      );
-      expect(CrossgramServerConfigurationStore.load(preferences, 4), isNull);
-      expect(
-        CrossgramServerConfigurationStore.databaseDirectory('root', 0, null),
-        'root${separator}tdlib',
-      );
-      expect(
-        CrossgramServerConfigurationStore.databaseDirectory('root', 3, null),
-        'root${separator}tdlib${separator}account-3',
-      );
-      expect(
-        CrossgramServerConfigurationStore.databaseDirectory('root', 3, parsed),
-        'root${separator}tdlib${separator}account-3${separator}crossgram${separator}347c7018a8b923139e47',
-      );
+    await CrossgramServerConfigurationStore.save(preferences, 3, parsed);
+    expect(
+      CrossgramServerConfigurationStore.load(preferences, 3)?.id,
+      parsed.id,
+    );
+    expect(CrossgramServerConfigurationStore.load(preferences, 4), isNull);
+    expect(
+      CrossgramServerConfigurationStore.databaseDirectory('root', 0, null),
+      'root${separator}tdlib',
+    );
+    expect(
+      CrossgramServerConfigurationStore.databaseDirectory('root', 3, null),
+      'root${separator}tdlib${separator}account-3',
+    );
+    expect(
+      CrossgramServerConfigurationStore.databaseDirectory('root', 3, parsed),
+      'root${separator}tdlib${separator}account-3${separator}crossgram${separator}347c7018a8b923139e47',
+    );
 
-      await CrossgramServerConfigurationStore.clear(preferences, 3);
-      expect(CrossgramServerConfigurationStore.load(preferences, 3), isNull);
-    },
-  );
+    await CrossgramServerConfigurationStore.clear(preferences, 3);
+    expect(CrossgramServerConfigurationStore.load(preferences, 3), isNull);
+  });
 
   test('rejects invalid endpoints, keys and duplicate datacenters', () {
     expect(

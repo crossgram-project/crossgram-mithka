@@ -253,7 +253,9 @@ class CrossgramServerConfigurationStore {
     CrossgramServerConfiguration? configuration,
   ) {
     final base = joinCrossgramPath(supportDirectory, 'tdlib');
-    final official = slot == 0 ? base : joinCrossgramPath(base, 'account-$slot');
+    final official = slot == 0
+        ? base
+        : joinCrossgramPath(base, 'account-$slot');
     return configuration == null
         ? official
         : joinCrossgramPath(
