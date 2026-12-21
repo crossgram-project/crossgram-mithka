@@ -20,7 +20,17 @@ describe("Mithka server switch feature", () => {
     expect(config).toContain("optionValueEmpty");
     expect(config).toContain("crossgramFallbackApiId = 1");
     expect(config).toContain("resolveCrossgramTelegramApiIdentity");
-    expect(config).toContain("$official/crossgram/${configuration.databaseNamespace}");
+    expect(config).toContain(
+      "String joinCrossgramPath(String parent, String child) =>",
+    );
+    expect(config).toContain(
+      "final base = joinCrossgramPath(supportDirectory, 'tdlib');",
+    );
+    expect(config).toContain(
+      "joinCrossgramPath(official, 'crossgram')",
+    );
+    expect(config).not.toContain("package:path/path.dart");
+    expect(config).not.toContain("'$official/crossgram/");
     expect(tests).toContain("crossgram-7d278243600017a2");
     expect(tests).toContain("347c7018a8b923139e47");
     expect(tests).toContain("uses fallback API identity only for custom servers");
@@ -41,6 +51,8 @@ describe("Mithka server switch feature", () => {
     expect(patcher).toContain(
       "jsonEncode(crossgramTdlibOptionRequest(serverConfiguration))",
     );
+    expect(patcher).toContain("final filesDir = joinCrossgramPath(dbDir, 'files');");
+    expect(patcher).not.toContain("path: ^1.9.0");
     expect(patcher).not.toContain(".timeout(const Duration(seconds: 10))");
     expect(patcher).toContain("Future<void> _recoverInitializingState()");
     const watchdog = patcher.indexOf("unawaited(_recoverInitializingState())");

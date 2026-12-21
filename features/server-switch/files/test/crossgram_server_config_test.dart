@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/settings/crossgram_server_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -114,6 +116,7 @@ void main() {
   test(
     'stores configurations per slot and isolates custom databases',
     () async {
+      final separator = Platform.pathSeparator;
       SharedPreferences.setMockInitialValues({});
       final preferences = await SharedPreferences.getInstance();
       final parsed = CrossgramServerConfiguration.parse(
@@ -128,15 +131,15 @@ void main() {
       expect(CrossgramServerConfigurationStore.load(preferences, 4), isNull);
       expect(
         CrossgramServerConfigurationStore.databaseDirectory('root', 0, null),
-        'root/tdlib',
+        'root${separator}tdlib',
       );
       expect(
         CrossgramServerConfigurationStore.databaseDirectory('root', 3, null),
-        'root/tdlib/account-3',
+        'root${separator}tdlib${separator}account-3',
       );
       expect(
         CrossgramServerConfigurationStore.databaseDirectory('root', 3, parsed),
-        'root/tdlib/account-3/crossgram/347c7018a8b923139e47',
+        'root${separator}tdlib${separator}account-3${separator}crossgram${separator}347c7018a8b923139e47',
       );
 
       await CrossgramServerConfigurationStore.clear(preferences, 3);

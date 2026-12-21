@@ -106,7 +106,7 @@ const parametersReplacement = `  Future<void> _sendParameters(int clientId) asyn
     );
 
     final dbDir = _databaseDirectory(slot);
-    final filesDir = '$dbDir/files';
+    final filesDir = joinCrossgramPath(dbDir, 'files');
     final api = ApiCredentialsConfig.fromPrefs(_prefs);
     final identity = resolveCrossgramTelegramApiIdentity(
       customApiEnabled: api.enabled,

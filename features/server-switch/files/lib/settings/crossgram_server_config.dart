@@ -252,13 +252,19 @@ class CrossgramServerConfigurationStore {
     int slot,
     CrossgramServerConfiguration? configuration,
   ) {
-    final base = '$supportDirectory/tdlib';
-    final official = slot == 0 ? base : '$base/account-$slot';
+    final base = joinCrossgramPath(supportDirectory, 'tdlib');
+    final official = slot == 0 ? base : joinCrossgramPath(base, 'account-$slot');
     return configuration == null
         ? official
-        : '$official/crossgram/${configuration.databaseNamespace}';
+        : joinCrossgramPath(
+            joinCrossgramPath(official, 'crossgram'),
+            configuration.databaseNamespace,
+          );
   }
 }
+
+String joinCrossgramPath(String parent, String child) =>
+    '$parent${Platform.pathSeparator}$child';
 
 Map<String, dynamic> crossgramTdlibOptionRequest(
   CrossgramServerConfiguration? configuration,

@@ -90,6 +90,10 @@ describe("current Mithka source patch", () => {
       path.join(root, "lib/settings/crossgram_server_view.dart"),
       "utf8",
     );
+    const serverConfig = await readFile(
+      path.join(root, "lib/settings/crossgram_server_config.dart"),
+      "utf8",
+    );
     const settings = await readFile(path.join(root, "lib/settings/settings_view.dart"), "utf8");
     const desktop = await readFile(path.join(root, "scripts/build-tdjson-desktop.sh"), "utf8");
     const android = await readFile(path.join(root, "scripts/build-tdjson-android.sh"), "utf8");
@@ -115,6 +119,14 @@ describe("current Mithka source patch", () => {
     );
     expect(client).toContain("Future<void> applyServerConfiguration(");
     expect(client).toContain("CrossgramServerConfigurationStore.databaseDirectory(");
+    expect(client).toContain("final filesDir = joinCrossgramPath(dbDir, 'files');");
+    expect(serverConfig).toContain(
+      "String joinCrossgramPath(String parent, String child) =>",
+    );
+    expect(serverConfig).toContain(
+      "joinCrossgramPath(official, 'crossgram')",
+    );
+    expect(serverConfig).not.toContain("package:path/path.dart");
     expect(client).toContain("'api_id': identity.apiId");
     expect(client).toContain("hasCustomServer: serverConfiguration != null");
     expect(auth).toContain("final identity = resolveCrossgramTelegramApiIdentity(");
