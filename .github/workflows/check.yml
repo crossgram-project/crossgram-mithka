@@ -68,7 +68,7 @@ jobs:
       - name: Clone pinned Mithka TDLib helper
         run: >-
           git clone --depth 1
-          --branch tdlib-1.8.66-1b08c83bc078-rebuild-29623073124-1
+          --branch tdlib-1.8.71-d18edaa2992e-mithka-93baff483f92-build-fd9a506cd6c4-v2
           https://github.com/iebb/mithka-tdjson.git native-helper
       - name: Verify helper patch against real source
         env:
@@ -79,5 +79,5 @@ jobs:
       - name: Parse native build scripts
         run: |
           bash -n native-helper/scripts/build-android-libs.sh
+          bash -n native-helper/scripts/build-desktop-lib.sh
           bash -n native-helper/scripts/build-ios-xcframework.sh
-

@@ -647,6 +647,37 @@ apply_crossgram_patch "$GENERATED_TD_SRC"`,
       "scripts/build-ios-xcframework.sh",
     );
   });
+
+  await editFile(root, "scripts/build-desktop-lib.sh", changedFiles, (source) => {
+    source = insertBeforeOnce(
+      source,
+      "build_macos_openssl() {",
+      `apply_crossgram_patch() {
+  local source="$1"
+  : "\${CROSSGRAM_TDLIB_PATCHER:?CROSSGRAM_TDLIB_PATCHER is required}"
+  (
+    cd "$CROSSGRAM_TDLIB_PATCHER"
+    corepack yarn install --immutable
+    corepack yarn patch:source --source "$source"
+  )
+  test -f "$source/td/telegram/CrossgramDirectDownload.cpp"
+  grep -q 'crossgram.getFileUrl' \
+    "$source/td/generate/scheme/telegram_api.tl"
+}
+
+`,
+      "apply_crossgram_patch()",
+      "scripts/build-desktop-lib.sh",
+    );
+    return insertAfterOnce(
+      source,
+      `  "$ROOT/scripts/apply-mithka-patches.sh" "$TD_SOURCE"`,
+      `
+apply_crossgram_patch "$TD_SOURCE"`,
+      `apply_crossgram_patch "$TD_SOURCE"`,
+      "scripts/build-desktop-lib.sh",
+    );
+  });
   changedFiles.sort();
   return { changedFiles };
 }

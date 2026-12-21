@@ -17,6 +17,7 @@ describe("current mithka-tdjson helper patch", () => {
     root = await mkdtemp(path.join(os.tmpdir(), "crossgram-mithka-native-e2e-"));
     for (const relative of [
       "scripts/build-android-libs.sh",
+      "scripts/build-desktop-lib.sh",
       "scripts/build-ios-xcframework.sh",
     ]) {
       const target = path.join(root, relative);
@@ -32,6 +33,7 @@ describe("current mithka-tdjson helper patch", () => {
   it("applies Crossgram after every Mithka patch set and remains idempotent", async () => {
     expect((await patchMithkaTdjsonHelper(root)).changedFiles).toEqual([
       "scripts/build-android-libs.sh",
+      "scripts/build-desktop-lib.sh",
       "scripts/build-ios-xcframework.sh",
     ]);
     expect((await patchMithkaTdjsonHelper(root)).changedFiles).toEqual([]);
@@ -48,5 +50,21 @@ describe("current mithka-tdjson helper patch", () => {
       expect(source.indexOf("apply_crossgram_patch", source.lastIndexOf("apply_mithka_patches")))
         .toBeGreaterThan(source.lastIndexOf("apply_mithka_patches"));
     }
+
+    const desktop = await readFile(path.join(root, "scripts/build-desktop-lib.sh"), "utf8");
+    const mithkaPatch = desktop.lastIndexOf(
+      '"$ROOT/scripts/apply-mithka-patches.sh" "$TD_SOURCE"',
+    );
+    expect(mithkaPatch).toBeGreaterThan(-1);
+    expect(desktop.indexOf('apply_crossgram_patch "$TD_SOURCE"', mithkaPatch)).toBeGreaterThan(
+      mithkaPatch,
+    );
+    expect(desktop.indexOf('apply_crossgram_patch "$TD_SOURCE"')).toBeLessThan(
+      desktop.indexOf("build_macos_openssl() {"),
+    );
+    expect(desktop).toContain("CrossgramDirectDownload.cpp");
+    expect(desktop).toContain("crossgram.getFileUrl");
+    expect(desktop).toContain("td/generate/scheme/telegram_api.tl");
+    expect(desktop.split("apply_crossgram_patch").length - 1).toBe(2);
   });
 });

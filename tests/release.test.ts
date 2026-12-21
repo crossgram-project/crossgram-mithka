@@ -22,4 +22,52 @@ describe("Crossgram Mithka release startup contract", () => {
     expect(readme).toContain("CROSSGRAM_TELEGRAM_API_ID");
     expect(readme).not.toContain("release maintainers must supply");
   });
+
+  it("pins the TDLib 1.8.71 combined native release and installs its desktop assets", async () => {
+    const [releaseWorkflow, nativeWorkflow, checkWorkflow] = await Promise.all([
+      readFile(path.resolve(".github/workflows/release.yml"), "utf8"),
+      readFile(path.resolve(".github/workflows/native-release.yml"), "utf8"),
+      readFile(path.resolve(".github/workflows/check.yml"), "utf8"),
+    ]);
+    const tdjsonReleaseTag =
+      "tdlib-1.8.71-d18edaa2992e-mithka-93baff483f92-crossgram-c684aea5c360";
+    const mithkaTdjsonRef =
+      "tdlib-1.8.71-d18edaa2992e-mithka-93baff483f92-build-fd9a506cd6c4-v2";
+
+    expect(releaseWorkflow).toContain(
+      "MITHKA_REF: c53057530423e5b754c138b96729aca6bbdb1ee8",
+    );
+    expect(releaseWorkflow).toContain(`TDJSON_RELEASE_TAG: ${tdjsonReleaseTag}`);
+    expect(releaseWorkflow).toContain(
+      "CROSSGRAM_TDLIB_REF: c684aea5c360b936191e697b41e183cf64924c5e",
+    );
+    expect(releaseWorkflow).not.toContain("scripts/build-tdjson-desktop.sh");
+    for (const asset of [
+      "tdjson-linux-x64",
+      "tdjson-macos-universal",
+      "tdjson-windows-x64",
+    ]) {
+      expect(releaseWorkflow).toContain(`asset: ${asset}`);
+    }
+
+    expect(nativeWorkflow).toContain(`MITHKA_TDJSON_REF: ${mithkaTdjsonRef}`);
+    expect(nativeWorkflow).toContain(
+      "TD_COMMIT: d18edaa2992e9caf2968d44b5fb8bec52ebd1e66",
+    );
+    expect(nativeWorkflow).toContain(
+      "CROSSGRAM_TDLIB_REF: c684aea5c360b936191e697b41e183cf64924c5e",
+    );
+    expect(nativeWorkflow).toContain(`RELEASE_TAG: ${tdjsonReleaseTag}`);
+    for (const asset of [
+      "tdjson-linux-x64.zip",
+      "tdjson-macos-universal.zip",
+      "tdjson-windows-x64.zip",
+    ]) {
+      expect(nativeWorkflow).toContain(asset);
+    }
+    expect(nativeWorkflow).toContain("scripts/build-desktop-lib.sh");
+
+    expect(checkWorkflow).toContain(`--branch ${mithkaTdjsonRef}`);
+    expect(checkWorkflow).toContain("bash -n native-helper/scripts/build-desktop-lib.sh");
+  });
 });

@@ -21,9 +21,9 @@ permissions:
   contents: write
 
 env:
-  MITHKA_REF: b96a739ddc832560b366eab23280d20262a5085c
-  CROSSGRAM_TDLIB_REF: a48b04575e4163b3c005812b889f23f581aa69bb
-  TDJSON_RELEASE_TAG: tdlib-1.8.66-1b08c83bc078-crossgram-a48b045
+  MITHKA_REF: c53057530423e5b754c138b96729aca6bbdb1ee8
+  CROSSGRAM_TDLIB_REF: c684aea5c360b936191e697b41e183cf64924c5e
+  TDJSON_RELEASE_TAG: tdlib-1.8.71-d18edaa2992e-mithka-93baff483f92-crossgram-c684aea5c360
   FLUTTER_VERSION: 3.44.2
   CROSSGRAM_DEFAULT_API_ID: '24862414'
   CROSSGRAM_DEFAULT_API_HASH: '1745670d4621f50d831db069ecc40285'
@@ -154,14 +154,17 @@ jobs:
         include:
           - platform: linux
             os: ubuntu-24.04
+            asset: tdjson-linux-x64
             library: libtdjson.so
             extension: tar.gz
           - platform: macos
             os: macos-15
+            asset: tdjson-macos-universal
             library: libtdjson.dylib
             extension: zip
           - platform: windows
             os: windows-2022
+            asset: tdjson-windows-x64
             library: tdjson.dll
             extension: zip
     steps:
@@ -202,17 +205,17 @@ jobs:
             gperf:x64-windows openssl:x64-windows-static zlib:x64-windows-static
           "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\tools\gperf" |
             Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - uses: actions/cache@v4
-        with:
-          path: upstream/.tdlib-build/desktop-${{ matrix.platform }}
-          key: crossgram-mithka-desktop-${{ matrix.platform }}-${{ env.MITHKA_REF }}-${{ env.CROSSGRAM_TDLIB_REF }}
-      - name: Build combined desktop tdjson
+      - name: Install combined desktop tdjson
         shell: bash
-        working-directory: upstream
-        env:
-          CROSSGRAM_TDLIB_REF: ${{ env.CROSSGRAM_TDLIB_REF }}
-          TD_BUILD_JOBS: '2'
-        run: scripts/build-tdjson-desktop.sh "${{ matrix.platform }}" "native-libs/${{ matrix.library }}"
+        run: |
+          curl -fsSL \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TDJSON_RELEASE_TAG/${{ matrix.asset }}.zip" \
+            -o "$RUNNER_TEMP/tdjson.zip"
+          unzip -q "$RUNNER_TEMP/tdjson.zip" -d "$RUNNER_TEMP/tdjson"
+          mkdir -p upstream/native-libs
+          cp "$RUNNER_TEMP/tdjson/${{ matrix.library }}" \
+            "upstream/native-libs/${{ matrix.library }}"
+          chmod 0755 "upstream/native-libs/${{ matrix.library }}"
       - name: Write Telegram API identity
         shell: bash
         env:

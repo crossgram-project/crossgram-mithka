@@ -17,10 +17,10 @@ permissions:
   contents: write
 
 env:
-  MITHKA_TDJSON_REF: tdlib-1.8.66-1b08c83bc078-rebuild-29623073124-1
-  TD_COMMIT: 1b08c83bc07888e4b0a6150d36c1364ff03cf930
-  CROSSGRAM_TDLIB_REF: a48b04575e4163b3c005812b889f23f581aa69bb
-  RELEASE_TAG: tdlib-1.8.66-1b08c83bc078-crossgram-a48b045
+  MITHKA_TDJSON_REF: tdlib-1.8.71-d18edaa2992e-mithka-93baff483f92-build-fd9a506cd6c4-v2
+  TD_COMMIT: d18edaa2992e9caf2968d44b5fb8bec52ebd1e66
+  CROSSGRAM_TDLIB_REF: c684aea5c360b936191e697b41e183cf64924c5e
+  RELEASE_TAG: tdlib-1.8.71-d18edaa2992e-mithka-93baff483f92-crossgram-c684aea5c360
 
 jobs:
   prepare:
@@ -140,8 +140,147 @@ jobs:
           path: .native-helper/dist/tdjson-ios.xcframework.zip
           if-no-files-found: error
 
+  desktop:
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-24.04
+            architecture: x64
+            library: libtdjson.so
+            asset: tdjson-linux-x64.zip
+          - platform: macos
+            os: macos-15
+            architecture: universal
+            library: libtdjson.dylib
+            asset: tdjson-macos-universal.zip
+          - platform: windows
+            os: windows-2022
+            architecture: x64
+            library: tdjson.dll
+            asset: tdjson-windows-x64.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/checkout@v4
+        with:
+          repository: iebb/mithka-tdjson
+          ref: ${{ env.MITHKA_TDJSON_REF }}
+          path: .native-helper
+      - uses: actions/checkout@v4
+        with:
+          repository: crossgram-project/crossgram-tdlib
+          ref: ${{ env.CROSSGRAM_TDLIB_REF }}
+          path: .crossgram-tdlib
+      - name: Patch native helper
+        run: yarn patch:native-helper --source .native-helper
+      - name: Install Linux build tools
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake gperf libssl-dev ninja-build zip zlib1g-dev
+      - name: Install macOS build tools
+        if: matrix.platform == 'macos'
+        run: brew install cmake ninja
+      - name: Install Windows native dependencies
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          if (-not $env:VCPKG_INSTALLATION_ROOT -or
+              -not (Test-Path "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe")) {
+            $root = "$env:RUNNER_TEMP\vcpkg"
+            if (-not (Test-Path $root)) {
+              git clone --depth 1 https://github.com/microsoft/vcpkg.git $root
+            }
+            & "$root\bootstrap-vcpkg.bat" -disableMetrics
+            if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed" }
+            $env:VCPKG_INSTALLATION_ROOT = $root
+            "VCPKG_INSTALLATION_ROOT=$root" |
+              Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
+          $triplet = $env:ARCHITECTURE
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install `
+            "gperf:$triplet-windows" `
+            "openssl:$triplet-windows-static" `
+            "zlib:$triplet-windows-static"
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed" }
+          $gperfTools =
+            "$env:VCPKG_INSTALLATION_ROOT\installed\$triplet-windows\tools\gperf"
+          if (-not (Test-Path "$gperfTools\gperf.exe")) {
+            throw "vcpkg did not install gperf.exe"
+          }
+          $gperfTools | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - uses: actions/cache@v4
+        with:
+          path: .native-helper/build/desktop-${{ matrix.platform }}-${{ matrix.architecture }}
+          key: crossgram-mithka-desktop-${{ matrix.platform }}-${{ matrix.architecture }}-${{ env.TD_COMMIT }}-${{ env.CROSSGRAM_TDLIB_REF }}
+      - name: Build combined desktop tdjson
+        shell: bash
+        env:
+          CROSSGRAM_TDLIB_PATCHER: ${{ github.workspace }}/.crossgram-tdlib
+          TD_COMMIT: ${{ env.TD_COMMIT }}
+          TD_BUILD_JOBS: '2'
+        run: |
+          .native-helper/scripts/build-desktop-lib.sh \
+            "${{ matrix.platform }}" \
+            "dist/${{ matrix.library }}" \
+            "${{ matrix.architecture }}"
+      - name: Verify Windows exports
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class NativeLibraryCheck {
+            [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)]
+            public static extern IntPtr LoadLibrary(string path);
+            [DllImport("kernel32", SetLastError = true)]
+            public static extern IntPtr GetProcAddress(IntPtr module, string name);
+          }
+          '@
+          $library = (Resolve-Path "dist\tdjson.dll").Path
+          $module = [NativeLibraryCheck]::LoadLibrary($library)
+          if ($module -eq [IntPtr]::Zero) {
+            throw "Could not load tdjson.dll: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+          }
+          foreach ($symbol in @(
+            "td_create_client_id",
+            "td_mithka_export_session_string",
+            "td_mithka_import_session_string",
+            "td_mithka_last_error",
+            "td_mithka_set_transfer_boost"
+          )) {
+            if ([NativeLibraryCheck]::GetProcAddress($module, $symbol) -eq [IntPtr]::Zero) {
+              throw "tdjson.dll does not export $symbol"
+            }
+          }
+      - name: Verify desktop package
+        shell: bash
+        run: |
+          grep -a -q 'x_crossgram_server_configuration' "dist/${{ matrix.library }}"
+          grep -a -q 'crossgram_download_transport=' "dist/${{ matrix.library }}"
+      - name: Package desktop asset
+        shell: bash
+        run: .native-helper/scripts/package-desktop-lib.sh "dist/${{ matrix.library }}" "${{ matrix.asset }}" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tdjson-${{ matrix.platform }}-${{ matrix.architecture }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+
   publish:
-    needs: [prepare, android, ios]
+    needs: [prepare, android, ios, desktop]
     if: needs.prepare.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -153,11 +292,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(find release-assets -maxdepth 1 -name '*.zip' | wc -l)" -eq 4
+          for asset in \
+            tdjson-android-arm64-v8a.zip \
+            tdjson-android-armeabi-v7a.zip \
+            tdjson-android-x86_64.zip \
+            tdjson-ios.xcframework.zip \
+            tdjson-linux-x64.zip \
+            tdjson-macos-universal.zip \
+            tdjson-windows-x64.zip; do
+            test -s "release-assets/$asset"
+          done
+          test "$(find release-assets -maxdepth 1 -name '*.zip' | wc -l)" -eq 7
           sha256sum release-assets/*.zip | tee release-assets/SHA256SUMS.txt
           gh release create "$RELEASE_TAG" release-assets/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Mithka TDLib with Crossgram ($TD_COMMIT)" \
-            --notes "Mithka's session backup, installed themes, community info and transfer boost patches followed by crossgram-tdlib@$CROSSGRAM_TDLIB_REF, including direct media downloads." \
+            --notes "TDLib 1.8.71 ($TD_COMMIT) built from mithka-tdjson@$MITHKA_TDJSON_REF. Mithka's session backup, installed themes, community info and transfer boost patches followed by crossgram-tdlib@$CROSSGRAM_TDLIB_REF, including server switching and direct media downloads." \
             --latest=false
-
