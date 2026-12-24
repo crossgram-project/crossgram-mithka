@@ -262,23 +262,30 @@ jobs:
         if: matrix.platform == 'linux'
         working-directory: upstream
         run: >-
-          flutter build linux --release
+          flutter build linux --release --no-pub
           --build-name=${{ needs.prepare.outputs.version }}
           --build-number=${{ needs.prepare.outputs.build_number }}
+          --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
       - name: Build macOS app
         if: matrix.platform == 'macos'
         working-directory: upstream
         run: >-
-          flutter build macos --release
+          flutter build macos --release --no-pub
           --build-name=${{ needs.prepare.outputs.version }}
           --build-number=${{ needs.prepare.outputs.build_number }}
+          --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
       - name: Build Windows app
         if: matrix.platform == 'windows'
         working-directory: upstream
-        run: >-
-          flutter build windows --release
-          --build-name=${{ needs.prepare.outputs.version }}
-          --build-number=${{ needs.prepare.outputs.build_number }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:CL = "$env:CL /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
+          flutter build windows --release --no-pub -v `
+            --build-name=${{ needs.prepare.outputs.version }} `
+            --build-number=${{ needs.prepare.outputs.build_number }} `
+            --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
+          if ($LASTEXITCODE -ne 0) { throw 'Windows release compilation failed' }
       - name: Package Linux app
         if: matrix.platform == 'linux'
         run: |

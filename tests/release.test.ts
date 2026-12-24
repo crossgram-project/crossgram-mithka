@@ -85,6 +85,9 @@ describe("Crossgram Mithka release startup contract", () => {
     expect(releaseWorkflow).toContain("libgstreamer-plugins-base1.0-dev");
     expect(releaseWorkflow).toContain("Install combined desktop tdjson (Windows)");
     expect(releaseWorkflow).toContain("Expand-Archive");
+    expect(releaseWorkflow).toContain("flutter build windows --release --no-pub");
+    expect(releaseWorkflow).toContain("/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS");
+    expect(releaseWorkflow).toContain("--dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false");
     expect(releaseWorkflow).not.toContain("Install Windows dependencies");
     expect(releaseWorkflow).not.toContain("vcpkg.exe");
     expect(nativeReleaseWorkflow).toContain("runs-on: macos-26");
