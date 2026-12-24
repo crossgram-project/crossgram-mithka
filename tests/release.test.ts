@@ -88,6 +88,10 @@ describe("Crossgram Mithka release startup contract", () => {
     expect(releaseWorkflow).toContain("flutter build windows --release --no-pub");
     expect(releaseWorkflow).toContain("/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS");
     expect(releaseWorkflow).toContain("--dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false");
+    expect(releaseWorkflow).toContain("Use short source path (Windows)");
+    expect(releaseWorkflow).toContain("workdir: C:/m");
+    expect(releaseWorkflow).toContain("New-Item -ItemType Junction -Path C:\\m");
+    expect(releaseWorkflow).not.toContain("flutter build windows --release --no-pub -v");
     expect(releaseWorkflow).not.toContain("Install Windows dependencies");
     expect(releaseWorkflow).not.toContain("vcpkg.exe");
     expect(nativeReleaseWorkflow).toContain("runs-on: macos-26");

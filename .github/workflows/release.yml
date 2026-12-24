@@ -154,16 +154,19 @@ jobs:
         include:
           - platform: linux
             os: ubuntu-24.04
+            workdir: upstream
             asset: tdjson-linux-x64
             library: libtdjson.so
             extension: tar.gz
           - platform: macos
             os: macos-26
+            workdir: upstream
             asset: tdjson-macos-universal
             library: libtdjson.dylib
             extension: zip
           - platform: windows
             os: windows-2022
+            workdir: C:/m
             asset: tdjson-windows-x64
             library: tdjson.dll
             extension: zip
@@ -179,6 +182,15 @@ jobs:
           repository: iebb/mithka
           ref: ${{ env.MITHKA_REF }}
           path: upstream
+      # The sticker native-assets hook passes hundreds of libvpx sources to cl.exe.
+      # A long checkout path exceeds cmd.exe's 8191-character command-line limit.
+      - name: Use short source path (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path C:\m)) {
+            New-Item -ItemType Junction -Path C:\m -Target "$env:GITHUB_WORKSPACE\upstream" | Out-Null
+          }
       - name: Patch Mithka
         run: yarn patch:source --source upstream
       - uses: subosito/flutter-action@v2
@@ -253,14 +265,14 @@ jobs:
           sed -i.bak "s/static const String apiHash = '';/static const String apiHash = '$CROSSGRAM_TELEGRAM_API_HASH';/" upstream/lib/config/secrets.dart
       - name: Enable Swift Package Manager (macOS)
         if: matrix.platform == 'macos'
-        working-directory: upstream
+        working-directory: ${{ matrix.workdir }}
         run: flutter config --enable-swift-package-manager
       - name: Resolve Flutter dependencies
-        working-directory: upstream
+        working-directory: ${{ matrix.workdir }}
         run: flutter pub get
       - name: Build Linux app
         if: matrix.platform == 'linux'
-        working-directory: upstream
+        working-directory: ${{ matrix.workdir }}
         run: >-
           flutter build linux --release --no-pub
           --build-name=${{ needs.prepare.outputs.version }}
@@ -268,7 +280,7 @@ jobs:
           --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
       - name: Build macOS app
         if: matrix.platform == 'macos'
-        working-directory: upstream
+        working-directory: ${{ matrix.workdir }}
         run: >-
           flutter build macos --release --no-pub
           --build-name=${{ needs.prepare.outputs.version }}
@@ -276,12 +288,12 @@ jobs:
           --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
       - name: Build Windows app
         if: matrix.platform == 'windows'
-        working-directory: upstream
+        working-directory: ${{ matrix.workdir }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $env:CL = "$env:CL /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
-          flutter build windows --release --no-pub -v `
+          flutter build windows --release --no-pub `
             --build-name=${{ needs.prepare.outputs.version }} `
             --build-number=${{ needs.prepare.outputs.build_number }} `
             --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
