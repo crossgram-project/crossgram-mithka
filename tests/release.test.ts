@@ -70,4 +70,26 @@ describe("Crossgram Mithka release startup contract", () => {
     expect(checkWorkflow).toContain(`--branch ${mithkaTdjsonRef}`);
     expect(checkWorkflow).toContain("bash -n native-helper/scripts/build-desktop-lib.sh");
   });
+
+  it("keeps the desktop release workflow compatible with current hosted runners", async () => {
+    const [releaseWorkflow, nativeReleaseWorkflow] = await Promise.all([
+      readFile(path.resolve(".github/workflows/release.yml"), "utf8"),
+      readFile(path.resolve(".github/workflows/native-release.yml"), "utf8"),
+    ]);
+
+    expect(releaseWorkflow).toMatch(/os:\s*macos-26\b/);
+    expect(releaseWorkflow).not.toMatch(/os:\s*macos-15\b/);
+    expect(releaseWorkflow).toContain("Select Xcode 26");
+    expect(releaseWorkflow).toContain("flutter config --enable-swift-package-manager");
+    expect(releaseWorkflow).toContain("libgstreamer1.0-dev");
+    expect(releaseWorkflow).toContain("libgstreamer-plugins-base1.0-dev");
+    expect(releaseWorkflow).toContain("Install combined desktop tdjson (Windows)");
+    expect(releaseWorkflow).toContain("Expand-Archive");
+    expect(releaseWorkflow).not.toContain("Install Windows dependencies");
+    expect(releaseWorkflow).not.toContain("vcpkg.exe");
+    expect(nativeReleaseWorkflow).toContain("runs-on: macos-26");
+    expect(nativeReleaseWorkflow).toMatch(/os:\s*macos-26\b/);
+    expect(nativeReleaseWorkflow).not.toContain("macos-15");
+    expect(nativeReleaseWorkflow).not.toContain("macos-latest");
+  });
 });

@@ -99,7 +99,7 @@ jobs:
   ios:
     needs: prepare
     if: needs.prepare.outputs.should_build == 'true'
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -154,7 +154,7 @@ jobs:
             library: libtdjson.so
             asset: tdjson-linux-x64.zip
           - platform: macos
-            os: macos-15
+            os: macos-26
             architecture: universal
             library: libtdjson.dylib
             asset: tdjson-macos-universal.zip
